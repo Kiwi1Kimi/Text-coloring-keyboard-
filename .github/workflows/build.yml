@@ -36,8 +36,8 @@ jobs:
                   applicationId 'com.kiwi.cockeyboard'
                   minSdk 24
                   targetSdk 34
-                  versionCode 1
-                  versionName '1.0'
+                  versionCode 2
+                  versionName "1.1"
               }
               buildTypes { release { minifyEnabled false; signingConfig signingConfigs.debug } }
               compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
@@ -71,22 +71,37 @@ jobs:
           cat > app/src/main/java/com/kiwi/cockeyboard/KbService.java <<'EOF_FILE'
           package com.kiwi.cockeyboard;
 
+          import android.content.SharedPreferences;
+          import android.content.res.Configuration;
           import android.graphics.Color;
-          import android.graphics.Typeface;
+          import android.graphics.drawable.Drawable;
           import android.graphics.drawable.GradientDrawable;
+          import android.graphics.drawable.StateListDrawable;
           import android.inputmethodservice.InputMethodService;
+          import android.media.AudioManager;
+          import android.os.Handler;
+          import android.os.Looper;
           import android.text.InputType;
+          import android.text.SpannableStringBuilder;
+          import android.text.style.ForegroundColorSpan;
           import android.view.Gravity;
+          import android.view.HapticFeedbackConstants;
           import android.view.KeyEvent;
           import android.view.MotionEvent;
           import android.view.View;
+          import android.view.ViewGroup;
           import android.view.inputmethod.EditorInfo;
+          import android.view.inputmethod.ExtractedText;
+          import android.view.inputmethod.ExtractedTextRequest;
           import android.view.inputmethod.InputConnection;
           import android.widget.Button;
           import android.widget.LinearLayout;
+          import android.widget.TextView;
+          import java.util.regex.Matcher;
+          import java.util.regex.Pattern;
 
           public class KbService extends InputMethodService {
-              static final String OPEN = "<cff0000>", CLOSE = "</c>";
+              static final String[] COLORS = {"ff0000","ff8c00","ffd700","00c800","00e5ff","3b82f6","b44cff","ff4da6","ffffff"};
               static final String[][] AR = {{"1","2","3","4","5","6","7","8","9","0"},
                   {"ض","ص","ث","ق","ف","غ","ع","ه","خ","ح","ج"},
                   {"ش","س","ي","ب","ل","ا","ت","ن","م","ك","ط"},
@@ -95,21 +110,46 @@ jobs:
                   {"q","w","e","r","t","y","u","i","o","p"},
                   {"a","s","d","f","g","h","j","k","l"},
                   {"z","x","c","v","b","n","m"}};
-              boolean ar = true, shift = false;
+              static final Pattern TAG = Pattern.compile("<c([0-9a-fA-F]{6})>|</c>");
+
+              boolean ar = true, shift = false, land = false;
+              int kh, mg;
               LinearLayout root;
+              TextView preview;
+              AudioManager am;
+              SharedPreferences sp;
+              Handler h = new Handler(Looper.getMainLooper());
+
+              @Override public void onCreate() {
+                  super.onCreate();
+                  am = (AudioManager) getSystemService(AUDIO_SERVICE);
+                  sp = getSharedPreferences("p", 0);
+              }
+
+              // No fullscreen extract bar in landscape: smaller keyboard, game stays visible
+              @Override public boolean onEvaluateFullscreenMode() { return false; }
 
               @Override public View onCreateInputView() {
                   root = new LinearLayout(this);
                   root.setOrientation(LinearLayout.VERTICAL);
                   root.setBackgroundColor(Color.parseColor("#1b1b1f"));
-                  int p = dp(4); root.setPadding(p, p, p, p + dp(4));
                   draw();
                   return root;
               }
 
-              // Each time a normal text field opens empty, insert the tag and put the cursor between > and <
+              @Override public void onConfigurationChanged(Configuration c) {
+                  super.onConfigurationChanged(c);
+                  if (root != null) draw();
+              }
+
+              @Override public void onUpdateSelection(int a, int b, int c, int d, int e, int f) {
+                  super.onUpdateSelection(a, b, c, d, e, f);
+                  updatePreview();
+              }
+
               @Override public void onStartInputView(EditorInfo info, boolean restarting) {
                   super.onStartInputView(info, restarting);
+                  updatePreview();
                   if (restarting || info == null) return;
                   int cls = info.inputType & InputType.TYPE_MASK_CLASS;
                   int var = info.inputType & InputType.TYPE_MASK_VARIATION;
@@ -121,16 +161,27 @@ jobs:
                   InputConnection ic = getCurrentInputConnection();
                   if (ic == null) return;
                   CharSequence b = ic.getTextBeforeCursor(1, 0), a = ic.getTextAfterCursor(1, 0);
-                  if ((b == null || b.length() == 0) && (a == null || a.length() == 0)) insertTag();
+                  if ((b == null || b.length() == 0) && (a == null || a.length() == 0))
+                      insertTag(sp.getString("c", "ff0000"));
               }
 
-              void insertTag() {
+              void insertTag(String hex) {
                   InputConnection ic = getCurrentInputConnection();
                   if (ic == null) return;
                   ic.beginBatchEdit();
-                  ic.commitText(OPEN, 1);
-                  ic.commitText(CLOSE, 0); // cursor stays right after the opening tag
+                  ic.commitText("<c" + hex + ">", 1);
+                  ic.commitText("</c>", 0); // cursor stays between > and <
                   ic.endBatchEdit();
+              }
+
+              void skipClose() {
+                  InputConnection ic = getCurrentInputConnection();
+                  if (ic == null) return;
+                  CharSequence a = ic.getTextAfterCursor(4, 0);
+                  if (a != null && a.toString().equals("</c>")) {
+                      ExtractedText et = ic.getExtractedText(new ExtractedTextRequest(), 0);
+                      if (et != null) { int p = et.selectionStart + 4; ic.setSelection(p, p); }
+                  }
               }
 
               void type(String s) {
@@ -138,20 +189,82 @@ jobs:
                   if (ic != null) ic.commitText(s, 1);
               }
 
-              int dp(int v) { return (int) (v * getResources().getDisplayMetrics().density); }
+              void add(SpannableStringBuilder sb, String t, int col) {
+                  int st = sb.length();
+                  sb.append(t);
+                  sb.setSpan(new ForegroundColorSpan(col), st, sb.length(), 0);
+              }
 
-              Button key(String label, float weight, int bg, final Runnable r) {
-                  Button b = new Button(this);
-                  b.setText(label); b.setAllCaps(false); b.setTextSize(19);
-                  b.setTextColor(Color.WHITE); b.setTypeface(Typeface.DEFAULT);
-                  b.setPadding(0, 0, 0, 0); b.setMinWidth(0); b.setMinimumWidth(0);
+              void updatePreview() {
+                  if (preview == null) return;
+                  InputConnection ic = getCurrentInputConnection();
+                  if (ic == null) return;
+                  CharSequence b = ic.getTextBeforeCursor(80, 0), a = ic.getTextAfterCursor(80, 0);
+                  String s = (b == null ? "" : b.toString()) + "|" + (a == null ? "" : a.toString());
+                  SpannableStringBuilder sb = new SpannableStringBuilder();
+                  Matcher m = TAG.matcher(s);
+                  int last = 0, col = Color.WHITE;
+                  while (m.find()) {
+                      add(sb, s.substring(last, m.start()), col);
+                      add(sb, m.group(), Color.parseColor("#777777"));
+                      col = m.group(1) != null ? Color.parseColor("#" + m.group(1)) : Color.WHITE;
+                      last = m.end();
+                  }
+                  add(sb, s.substring(last), col);
+                  preview.setText(sb);
+              }
+
+              void refresh() { h.postDelayed(this::updatePreview, 40); }
+
+              int dp(int v) { return (int) (v * getResources().getDisplayMetrics().density + 0.5f); }
+
+              GradientDrawable rect(int c) {
                   GradientDrawable g = new GradientDrawable();
-                  g.setColor(bg); g.setCornerRadius(dp(8));
-                  b.setBackground(g);
-                  LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, dp(48), weight);
-                  lp.setMargins(dp(2), dp(3), dp(2), dp(3));
+                  g.setColor(c); g.setCornerRadius(dp(7));
+                  return g;
+              }
+
+              Drawable bgd(int c) {
+                  int l = Color.rgb(Math.min(255, Color.red(c) + 50), Math.min(255, Color.green(c) + 50), Math.min(255, Color.blue(c) + 50));
+                  StateListDrawable s = new StateListDrawable();
+                  s.addState(new int[]{android.R.attr.state_pressed}, rect(l));
+                  s.addState(new int[]{}, rect(c));
+                  return s;
+              }
+
+              void feedback(View v) {
+                  if (am != null) am.playSoundEffect(AudioManager.FX_KEYPRESS_STANDARD);
+                  v.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
+              }
+
+              Button key(String label, float w, int bg, boolean rep, final Runnable r) {
+                  final Button b = new Button(this);
+                  b.setText(label); b.setAllCaps(false);
+                  b.setTextSize(land ? 15 : 18);
+                  b.setTextColor(Color.WHITE);
+                  b.setPadding(0, 0, 0, 0);
+                  b.setMinWidth(0); b.setMinimumWidth(0); b.setMinHeight(0); b.setMinimumHeight(0);
+                  b.setIncludeFontPadding(false);
+                  b.setStateListAnimator(null);
+                  b.setBackground(bgd(bg));
+                  LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, kh, w);
+                  lp.setMargins(mg, mg, mg, mg);
                   b.setLayoutParams(lp);
-                  b.setOnClickListener(v -> r.run());
+                  final Runnable[] loop = new Runnable[1];
+                  loop[0] = () -> { r.run(); refresh(); h.postDelayed(loop[0], 45); };
+                  b.setOnTouchListener((v, e) -> {
+                      switch (e.getActionMasked()) {
+                          case MotionEvent.ACTION_DOWN:
+                              v.setPressed(true); feedback(v); r.run(); refresh();
+                              if (rep) h.postDelayed(loop[0], 420);
+                              break;
+                          case MotionEvent.ACTION_UP:
+                          case MotionEvent.ACTION_CANCEL:
+                              v.setPressed(false); h.removeCallbacks(loop[0]);
+                              break;
+                      }
+                      return true;
+                  });
                   return b;
               }
 
@@ -164,37 +277,54 @@ jobs:
               }
 
               void draw() {
+                  land = getResources().getConfiguration().orientation == Configuration.ORIENTATION_LANDSCAPE;
+                  kh = dp(land ? 28 : 42);
+                  mg = dp(2);
+                  root.setPadding(dp(3), dp(3), dp(3), dp(land ? 3 : 8));
                   root.removeAllViews();
-                  final int KEY = Color.parseColor("#3a3a42"), SP = Color.parseColor("#26262c"), ACC = Color.parseColor("#d62828");
-                  LinearLayout top = row();
-                  top.addView(key(OPEN + CLOSE, 1f, ACC, this::insertTag));
-                  root.addView(top);
+                  final int KEY = Color.parseColor("#3a3a42"), SP = Color.parseColor("#26262c");
+
+                  preview = new TextView(this);
+                  preview.setTextSize(land ? 14 : 16);
+                  preview.setSingleLine(true);
+                  preview.setGravity(Gravity.CENTER_VERTICAL);
+                  preview.setTextDirection(View.TEXT_DIRECTION_ANY_RTL);
+                  preview.setPadding(dp(10), 0, dp(10), 0);
+                  preview.setBackground(rect(Color.parseColor("#101014")));
+                  LinearLayout.LayoutParams pl = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, kh + dp(4));
+                  pl.setMargins(mg, mg, mg, mg);
+                  preview.setLayoutParams(pl);
+                  root.addView(preview);
+
+                  LinearLayout cr = row();
+                  for (final String hex : COLORS) {
+                      cr.addView(key("", 1f, Color.parseColor("#" + hex), false, () -> {
+                          sp.edit().putString("c", hex).apply();
+                          insertTag(hex);
+                      }));
+                  }
+                  root.addView(cr);
+
                   String[][] L = ar ? AR : EN;
                   for (int i = 0; i < L.length; i++) {
                       LinearLayout r = row();
-                      if (i == 3) r.addView(key(shift ? "⬆" : "⇧", 1.5f, SP, () -> { shift = !shift; draw(); }));
+                      if (i == 3) r.addView(key(shift ? "⬆" : "⇧", 1.5f, SP, false, () -> { shift = !shift; draw(); }));
                       for (String c : L[i]) {
                           final String out = (!ar && shift) ? c.toUpperCase() : c;
-                          r.addView(key(out, 1f, KEY, () -> { type(out); if (shift) { shift = false; draw(); } }));
+                          r.addView(key(out, 1f, KEY, false, () -> { type(out); if (shift) { shift = false; draw(); } }));
                       }
-                      if (i == 3) {
-                          Button d = key("⌫", 1.5f, SP, () -> sendDownUpKeyEvents(KeyEvent.KEYCODE_DEL));
-                          d.setOnLongClickListener(v -> {
-                              InputConnection ic = getCurrentInputConnection();
-                              if (ic != null) ic.deleteSurroundingText(8, 0);
-                              return true;
-                          });
-                          r.addView(d);
-                      }
+                      if (i == 3) r.addView(key("⌫", 1.5f, SP, true, () -> sendDownUpKeyEvents(KeyEvent.KEYCODE_DEL)));
                       root.addView(r);
                   }
                   LinearLayout f = row();
-                  f.addView(key(ar ? "EN" : "ع", 1.5f, SP, () -> { ar = !ar; shift = false; draw(); }));
-                  f.addView(key(ar ? "،" : ",", 1f, SP, () -> type(ar ? "،" : ",")));
-                  f.addView(key(ar ? "مسافة" : "space", 5f, KEY, () -> type(" ")));
-                  f.addView(key(".", 1f, SP, () -> type(".")));
-                  f.addView(key("↵", 1.5f, SP, () -> sendDownUpKeyEvents(KeyEvent.KEYCODE_ENTER)));
+                  f.addView(key(ar ? "EN" : "ع", 1.4f, SP, false, () -> { ar = !ar; shift = false; draw(); }));
+                  f.addView(key(ar ? "،" : ",", 1f, SP, false, () -> type(ar ? "،" : ",")));
+                  f.addView(key("→", 1.2f, SP, false, this::skipClose));
+                  f.addView(key(ar ? "مسافة" : "space", 4f, KEY, false, () -> type(" ")));
+                  f.addView(key(".", 1f, SP, false, () -> type(".")));
+                  f.addView(key("↵", 1.4f, SP, false, () -> sendDownUpKeyEvents(KeyEvent.KEYCODE_ENTER)));
                   root.addView(f);
+                  updatePreview();
               }
           }
           EOF_FILE
