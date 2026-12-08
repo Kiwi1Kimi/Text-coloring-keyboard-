@@ -37,8 +37,8 @@ jobs:
                   applicationId 'com.kiwi.cockeyboard'
                   minSdk 24
                   targetSdk 34
-                  versionCode 3
-                  versionName "1.2"
+                  versionCode 4
+                  versionName "1.3"
               }
               signingConfigs {
                   rel {
@@ -92,6 +92,7 @@ jobs:
           import android.os.Looper;
           import android.text.InputType;
           import android.text.SpannableStringBuilder;
+          import android.text.style.BackgroundColorSpan;
           import android.text.style.ForegroundColorSpan;
           import android.view.Gravity;
           import android.view.HapticFeedbackConstants;
@@ -106,8 +107,10 @@ jobs:
           import android.widget.FrameLayout;
           import android.widget.LinearLayout;
           import android.widget.ScrollView;
+          import android.widget.Toast;
           import android.widget.TextView;
           import java.util.ArrayList;
+          import java.util.Arrays;
           import java.util.HashMap;
           import java.util.List;
           import java.util.Locale;
@@ -118,7 +121,7 @@ jobs:
           public class KbService extends InputMethodService {
               static final int KEYC = 0xFF3A3A42, SPC = 0xFF26262C, ACC = 0xFFD62828, ACT = 0xFF55556A;
               static final String[] COLORS = {"ff0000","ff8c00","ffd700","00c800","00e5ff","3b82f6","b44cff","ff4da6","ffffff"};
-              static final String[] EXTRA = {"cccccc","888888","8b5a2b","c9a227","14b8a6","a3e635","7f1d1d","1e3a8a","f5deb3"};
+              static final String[] EXTRA = {"000000","cccccc","888888","8b5a2b","c9a227","14b8a6","a3e635","7f1d1d","1e3a8a"};
               static final String[] CAT_ICON = {"😀","❤️","👍","🐱","🍔","⚽","🚗"};
               static final String[] CAT = {
                   "😀 😃 😄 😁 😆 😅 😂 🤣 😊 😇 🙂 🙃 😉 😌 😍 🥰 😘 😗 😙 😚 😋 😛 😜 🤪 😝 🤑 🤗 🤭 🤫 🤔 🤐 😐 😑 😶 😏 😒 🙄 😬 😮 😯 😲 😳 🥺 😢 😭 😤 😠 😡 🤬 😱 😨 😰 😥 😓 🥱 😴 🤤 😷 🤒 🤕 🤢 🥵 🥶 😎 🤓 🥳 🤩",
@@ -273,6 +276,8 @@ jobs:
                   int st = sb.length();
                   sb.append(t);
                   sb.setSpan(new ForegroundColorSpan(col), st, sb.length(), 0);
+                  int lum = (Color.red(col) * 299 + Color.green(col) * 587 + Color.blue(col) * 114) / 1000;
+                  if (lum < 70) sb.setSpan(new BackgroundColorSpan(0xFFBBBBBB), st, sb.length(), 0);
               }
 
               void updatePreview() {
@@ -295,6 +300,21 @@ jobs:
               }
 
               void refresh() { h.postDelayed(this::updatePreview, 40); }
+
+              // ---------- favorite emojis (long-press to add / remove) ----------
+              String[] favs() {
+                  String f = sp.getString("fav", "");
+                  return f.isEmpty() ? new String[0] : f.split(" ");
+              }
+
+              void toggleFav(String e, boolean remove) {
+                  List<String> l = new ArrayList<>(Arrays.asList(favs()));
+                  if (remove) l.remove(e); else if (!l.contains(e)) l.add(e);
+                  StringBuilder sb = new StringBuilder();
+                  for (String x : l) { if (sb.length() > 0) sb.append(' '); sb.append(x); }
+                  sp.edit().putString("fav", sb.toString()).apply();
+                  Toast.makeText(this, remove ? "تم الحذف" : "أُضيف إلى ⭐", Toast.LENGTH_SHORT).show();
+              }
 
               // ---------- helpers ----------
               int dp(int v) { return (int) (v * getResources().getDisplayMetrics().density + 0.5f); }
@@ -534,9 +554,9 @@ jobs:
               void buildEmoji() {
                   LinearLayout t = row();
                   t.addView(key(ar ? "ابج" : "ABC", 1.6f, SPC, false, null, false, () -> { mode = 0; draw(); }));
-                  for (int i = 0; i < CAT_ICON.length; i++) {
+                  for (int i = 0; i <= CAT_ICON.length; i++) {
                       final int ci = i;
-                      t.addView(key(CAT_ICON[i], 1f, cat == i ? ACT : SPC, false, null, false, () -> { cat = ci; draw(); }));
+                      t.addView(key(i < CAT_ICON.length ? CAT_ICON[i] : "⭐", 1f, cat == i ? ACT : SPC, false, null, false, () -> { cat = ci; draw(); }));
                   }
                   t.addView(key("⌫", 1.4f, SPC, true, null, false, this::del));
                   kb.addView(t);
@@ -546,7 +566,17 @@ jobs:
                   sv.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 4 * (kh + 2 * mg)));
                   LinearLayout col = new LinearLayout(this);
                   col.setOrientation(LinearLayout.VERTICAL);
-                  String[] em = CAT[cat].split(" ");
+                  final boolean isFav = cat >= CAT.length;
+                  String[] em = isFav ? favs() : CAT[cat].split(" ");
+                  if (isFav && em.length == 0) {
+                      TextView hint = new TextView(this);
+                      hint.setText("اضغط مطولاً على أي إيموجي في الفئات لإضافته هنا ⭐\nواضغط مطولاً على إيموجي هنا لحذفه");
+                      hint.setTextColor(0xFF9999A5);
+                      hint.setTextSize(14);
+                      hint.setGravity(Gravity.CENTER);
+                      hint.setPadding(dp(12), dp(16), dp(12), dp(16));
+                      col.addView(hint);
+                  }
                   for (int i = 0; i < em.length; i += 8) {
                       LinearLayout r = row();
                       for (int j = i; j < i + 8; j++) {
@@ -558,6 +588,12 @@ jobs:
                               final String e = em[j];
                               c.setText(e);
                               c.setOnClickListener(v -> { feedback(v); type(e); refresh(); });
+                              c.setOnLongClickListener(v -> {
+                                  v.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
+                                  toggleFav(e, isFav);
+                                  if (isFav) draw();
+                                  return true;
+                              });
                           }
                           r.addView(c);
                       }
