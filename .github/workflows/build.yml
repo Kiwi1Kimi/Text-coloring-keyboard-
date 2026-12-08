@@ -1,965 +1,906 @@
-cd /home/claude/coc && sed -i 's/versionCode 4/versionCode 5/; s/"1.3"/"1.4"/' app/build.gradle && cat > app/src/main/java/com/kiwi/cockeyboard/KbService.java <<'EOF'
-package com.kiwi.cockeyboard;
-
-import android.content.ClipData;
-import android.content.ClipboardManager;
-import android.content.SharedPreferences;
-import android.content.res.Configuration;
-import android.graphics.Color;
-import android.graphics.drawable.Drawable;
-import android.graphics.drawable.GradientDrawable;
-import android.graphics.drawable.InsetDrawable;
-import android.graphics.drawable.StateListDrawable;
-import android.inputmethodservice.InputMethodService;
-import android.media.AudioManager;
-import android.os.Build;
-import android.os.Handler;
-import android.os.Looper;
-import android.text.InputType;
-import android.text.SpannableStringBuilder;
-import android.text.TextUtils;
-import android.text.style.BackgroundColorSpan;
-import android.text.style.ForegroundColorSpan;
-import android.view.Gravity;
-import android.view.HapticFeedbackConstants;
-import android.view.KeyEvent;
-import android.view.MotionEvent;
-import android.view.View;
-import android.view.ViewGroup;
-import android.view.Window;
-import android.view.inputmethod.EditorInfo;
-import android.view.inputmethod.ExtractedText;
-import android.view.inputmethod.ExtractedTextRequest;
-import android.view.inputmethod.InputConnection;
-import android.widget.FrameLayout;
-import android.widget.HorizontalScrollView;
-import android.widget.LinearLayout;
-import android.widget.ScrollView;
-import android.widget.TextView;
-import android.widget.Toast;
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.HashMap;
-import java.util.LinkedHashSet;
-import java.util.List;
-import java.util.Locale;
-import java.util.Map;
-import java.util.Set;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
-import org.json.JSONArray;
-import org.json.JSONObject;
-
-public class KbService extends InputMethodService {
-    static final int ACC = 0xFFD62828, ACT = 0xFF55556A;
-    static final String[] COLORS = {"ff0000","ff8c00","ffd700","00c800","00e5ff","3b82f6","b44cff","ff4da6","ffffff"};
-    static final String[] EXTRA = {"000000","cccccc","888888","8b5a2b","c9a227","14b8a6","a3e635","7f1d1d","1e3a8a"};
-    static final String[] TAB_ICON = {"🔍","😀","❤","👍","🐱","🍔","⚽","🚗","👑","♨","🏠","⭐"};
-    static final String[] CAT = {
-        "😀 😃 😄 😁 😆 😅 😂 🤣 😊 😇 🙂 🙃 😉 😌 😍 🥰 😘 😗 😙 😚 😋 😛 😜 🤪 😝 🤑 🤗 🤭 🤫 🤔 🤐 😐 😑 😶 😏 😒 🙄 😬 😮 😯 😲 😳 🥺 😢 😭 😤 😠 😡 🤬 😱 😨 😰 😥 😓 🥱 😴 🤤 😷 🤒 🤕 🤢 🥵 🥶 😎 🤓 🥳 🤩",
-        "❤ 🧡 💛 💚 💙 💜 🖤 🤍 🤎 💔 ❣ 💕 💞 💓 💗 💖 💘 💝 ✨ ⭐ 🌟 💫 🔥 💥 💯 ✅ ❌ ❗ ❓ ⚡ 💢 💤 🎉 🎊 🏆 🥇 🥈 🥉 👑 💎 💰 🔔",
-        "👍 👎 👌 ✌ 🤞 🤟 🤘 🤙 👈 👉 👆 👇 ☝ ✋ 🤚 🖐 🖖 👋 🤝 🙏 💪 👏 🙌 👐 🤲 ✍ 💅 👀 👅 👄 🧠 🙈 🙉 🙊",
-        "🐶 🐱 🐭 🐹 🐰 🦊 🐻 🐼 🐨 🐯 🦁 🐮 🐷 🐸 🐵 🐔 🐧 🐦 🦅 🦉 🐺 🐴 🦄 🐝 🦋 🐢 🐍 🐙 🐬 🐳 🦈 🐘 🐪 🌴 🌵 🌸 🌹 🌻 🍀 🌙 ☀ ☁ 🌈",
-        "🍎 🍊 🍋 🍌 🍉 🍇 🍓 🍒 🍑 🥭 🍍 🥥 🍅 🥕 🌽 🍞 🧀 🍗 🍖 🍔 🍟 🍕 🌭 🌮 🍣 🍜 🍩 🍪 🎂 🍰 🍫 🍬 ☕ 🍵 🥤 🍺",
-        "⚽ 🏀 🏈 ⚾ 🎾 🏐 🏉 🎱 🏓 🥊 🎮 🕹 🎯 🎲 ♟ 🎧 🎤 🎸 🎹 🥁 🎬 🎨 🏅 🎁 🎈",
-        "🚗 🚕 🚙 🚌 🚎 🏎 🚓 🚑 🚒 🚐 🚚 🚛 🚜 🏍 🛵 🚲 🛴 🚨 🚔 🚍 🚘 🚖 🚡 🚠 🚟 🚃 🚋 🚞 🚝 🚄 🚅 🚈 🚂 🚆 🚇 🚊 🚉 ✈ 🛫 🛬 🚀 🛸 🚁 ⛵ 🚤 🛥 🚢 ⚓ ⛽ 🚧 🚦 🚥 🛑",
-        "👝 🧦 👘 👑 🎩 👒 👓 🕶 👔 👕 👖 🧣 🧤 🧥 👗 👙 👚 👛 👜 🎒 👞 👟 👠 👡 👢 💍 💄 🧢 🎓 🥽 🪄 🥋 🩱 🩳",
-        "♨ 🚫 ❌ 💢 ⛔ 🚷 🚯 🚳 🚱 📵 🔞 ☢ ☣ ⚠ 🔰 ♻ ✅ ✔ ☑ ❎ ➕ ➖ ➗ ✖ ♾ ‼ ⁉ ❓ ❔ ❕ ❗ 〰 © ® ™ 🔝 🔙 🔚 🔛 🔜 🔴 🟠 🟡 🟢 🔵 🟣 ⚫ ⚪ 🔶 🔷 🔸 🔹 🔺 🔻 💠 🔘 ▶ ⏸ ⏹ ⏩ ⏪ 🔀 🔁 ⬆ ⬇ ⬅ ➡ ↗ ↘ ↙ ↖ ↕ ↔ 🔄 ☮ ☯ ✝ ☪ ✡ 🔱 ⚜ ⭕ 🆗 🆒 🆕 🆓 🆘 🆚 ℹ",
-        "🏠 🏰 🕌 🕋 🌍 ⛺ 💡 📱 💻 ⌚ 📷 🔑 🔒 ⚔ 🛡 💣 🔮 ⏰ 📌 📎 ✏ 📦 💼 🔧 🔨 ⚙ 🔫 🏹"};
-    static final String[] GROUPS = {
-        "سيارة سيارات مركبة car cars vehicle|🚗 🚕 🚙 🚓 🚑 🚒 🚐 🚚 🚛 🚜 🏎 🚘 🚖",
-        "باص حافلة bus|🚌 🚎 🚍",
-        "قطار مترو train metro rail|🚆 🚄 🚅 🚈 🚂 🚇 🚊 🚉 🚝 🚞 🚟 🚃 🚋",
-        "طائرة طيارة plane air|✈ 🛫 🛬 🚁 🚀 🛸",
-        "دراجة موتور bike motor|🏍 🛵 🚲 🛴",
-        "سفينة قارب boat ship sea|⛵ 🚤 🛥 🚢 ⚓",
-        "ملابس لبس ثياب clothes dress wear|👝 🧦 👘 👑 🎩 👒 👓 🕶 👔 👕 👖 🧣 🧤 🧥 👗 👙 👚 👛 👜 🎒 👞 👟 👠 👡 👢 🧢 🪄",
-        "تاج ملك ملكة crown king queen|👑 🤴 👸",
-        "قبعة طاقية hat cap|🎩 👒 🧢 🎓",
-        "حذاء جزمة shoe|👞 👟 👠 👡 👢",
-        "قلب حب love heart|❤ 🧡 💛 💚 💙 💜 🖤 🤍 🤎 💔 💕 💞 💓 💗 💖 💘 💝",
-        "وجه ابتسامة سعيد smile happy face|😀 😃 😄 😁 😆 😊 🙂 😍 🥰",
-        "ضحك laugh lol|😂 🤣 😆 😹",
-        "حزين بكاء sad cry|😢 😭 🥺 😞 😔",
-        "غضب زعل angry|😠 😡 🤬 💢 👿",
-        "نار حريق fire hot|🔥 ♨ 💥 🌋",
-        "اشارة علامة sign|♨ 🚫 ❌ 💢 ⛔ ⚠ ✅ ❗ ❓ ‼ ⭕ 🔞 📵",
-        "ممنوع توقف stop forbidden no|🚫 ⛔ 🚷 🚯 🚳 🚱 📵 🔞 ❌",
-        "صح تمام check yes ok|✅ ✔ ☑ 🆗 👌",
-        "يد ايد hand|👍 👎 👌 ✌ 🤞 🤟 🤘 🤙 👋 🤝 🙏 💪 👏 🙌 👐 ✋",
-        "دعاء صلاة pray|🙏 🤲 🕌 🕋 ☪",
-        "حيوان animal|🐶 🐱 🐭 🐹 🐰 🦊 🐻 🐼 🐨 🐯 🦁 🐮 🐷 🐸 🐵",
-        "قط قطة cat|🐱 😺 🐈",
-        "كلب dog|🐶 🐕 🐩",
-        "طير عصفور bird|🐦 🐧 🦅 🦉 🐔",
-        "ورد زهرة flower rose|🌸 🌹 🌻 🌷 🌺 💐",
-        "شجرة نبات tree plant|🌴 🌵 🌳 🌲 🍀 🌿",
-        "اكل طعام food|🍔 🍟 🍕 🌭 🌮 🍣 🍜 🍗 🍖",
-        "فاكهة فواكه fruit|🍎 🍊 🍋 🍌 🍉 🍇 🍓 🍒 🍑 🥭 🍍 🥥",
-        "حلويات حلى sweet dessert cake|🎂 🍰 🍩 🍪 🍫 🍬 🍦",
-        "شرب مشروب drink coffee قهوة شاي tea|☕ 🍵 🥤 🍺 🧃",
-        "برجر burger mcdonald ماكدونالدز|🍔 🍟 🥤",
-        "كرة ball sport رياضة|⚽ 🏀 🏈 ⚾ 🎾 🏐 🏉",
-        "العاب لعبة game|🎮 🕹 🎯 🎲 ♟",
-        "موسيقى اغنية music|🎧 🎤 🎸 🎹 🥁",
-        "جائزة كأس كاس winner trophy|🏆 🥇 🥈 🥉 🏅 👑",
-        "هدية عيد حفلة gift party|🎁 🎈 🎉 🎊",
-        "مال فلوس ذهب money gold|💰 💎 💵 💴",
-        "سلاح حرب war weapon sword|⚔ 🛡 💣 🔫 🏹",
-        "وقت ساعة time clock|⏰ ⌚ ⏳",
-        "قمر شمس نجمة sun moon star|☀ 🌙 ⭐ 🌟 ✨ 💫 ☁ 🌈",
-        "بيت مسجد house mosque|🏠 🏰 🕌 🕋 ⛺",
-        "جوال هاتف phone|📱 💻 ⌚ 📷",
-        "عين نظر eye|👀",
-        "سهم arrow|⬆ ⬇ ⬅ ➡ ↗ ↘ ↙ ↖ ↕ ↔ 🔄",
-        "دائرة لون color circle|🔴 🟠 🟡 🟢 🔵 🟣 ⚫ ⚪",
-        "كلاش clash coc قرية|🏰 ⚔ 🛡 👑 💎 🔥 🏆 💣"};
-    static final String[][] AR = {{"1","2","3","4","5","6","7","8","9","0"},
-        {"ض","ص","ث","ق","ف","غ","ع","ه","خ","ح","ج"},
-        {"ش","س","ي","ب","ل","ا","ت","ن","م","ك","ط"},
-        {"ئ","ء","ؤ","ر","ى","ة","و","ز","ظ","د","ذ"}};
-    static final String[][] EN = {{"1","2","3","4","5","6","7","8","9","0"},
-        {"q","w","e","r","t","y","u","i","o","p"},
-        {"a","s","d","f","g","h","j","k","l"},
-        {"z","x","c","v","b","n","m"}};
-    static final Map<String, String[]> ALT = new HashMap<>();
-    static {
-        for (int i = 0; i <= 9; i++) ALT.put("" + i, new String[]{String.valueOf((char) (0x0660 + i))});
-        ALT.put("ا", new String[]{"آ", "أ", "إ", "ٱ"});
-        ALT.put("ى", new String[]{"ئ", "ۍ", "ێ", "ﮱ", "ې"});
-        ALT.put("ي", new String[]{"ی", "ې", "ۍ", "ێ"});
-        ALT.put("و", new String[]{"ؤ", "ۆ", "ۇ", "ۏ"});
-        ALT.put("ه", new String[]{"ة", "ہ", "ھ", "ۂ"});
-        ALT.put("ة", new String[]{"ه", "ۃ"});
-        ALT.put("ك", new String[]{"ک", "گ", "ڪ", "ڭ"});
-        ALT.put("ب", new String[]{"پ", "ٻ"});
-        ALT.put("ج", new String[]{"چ", "ڃ"});
-        ALT.put("ف", new String[]{"ڤ", "ڨ"});
-        ALT.put("ق", new String[]{"ڧ", "ڨ"});
-        ALT.put("ز", new String[]{"ژ"});
-        ALT.put("ل", new String[]{"لا", "لأ", "لإ", "لآ"});
-        ALT.put("ء", new String[]{"\u064B", "\u064C", "\u064D", "\u064E", "\u064F", "\u0650", "\u0651", "\u0652"});
-        ALT.put("a", new String[]{"à", "á", "â", "ä", "ã", "å", "æ"});
-        ALT.put("e", new String[]{"è", "é", "ê", "ë"});
-        ALT.put("i", new String[]{"ì", "í", "î", "ï"});
-        ALT.put("o", new String[]{"ò", "ó", "ô", "ö", "õ", "ø"});
-        ALT.put("u", new String[]{"ù", "ú", "û", "ü"});
-        ALT.put("c", new String[]{"ç"});
-        ALT.put("n", new String[]{"ñ"});
-        ALT.put("s", new String[]{"ß"});
-        ALT.put("y", new String[]{"ý", "ÿ"});
-        ALT.put(".", new String[]{"،", "؟", "!", ":", "؛", "\"", "'", "-", "(", ")", "/", "@", "#"});
-        ALT.put(",", new String[]{"،", "؛", "؟"});
-        ALT.put("،", new String[]{",", "؛", "؟"});
-    }
-    static final Pattern TAG = Pattern.compile("<c([0-9a-fA-F]{6})>|</c>");
-    static final Pattern OPENTAG = Pattern.compile("<c[0-9a-fA-F]{6}>");
-
-    boolean ar = true, shift = false, land = false, glass = true, searching = false;
-    int mode = 0, cat = 0, kh, mg;
-    String query = "";
-    FrameLayout root;
-    LinearLayout kb, resBox;
-    TextView preview;
-    AudioManager am;
-    ClipboardManager cm;
-    ClipboardManager.OnPrimaryClipChangedListener clipListener;
-    SharedPreferences sp;
-    Handler h = new Handler(Looper.getMainLooper());
-    View ov;
-    List<TextView> altCells = new ArrayList<>();
-    String[] altVals = new String[0];
-    int altCw, altSel = -1;
-    final Runnable previewTask = this::updatePreview;
-
-    @Override public void onCreate() {
-        super.onCreate();
-        am = (AudioManager) getSystemService(AUDIO_SERVICE);
-        sp = getSharedPreferences("p", 0);
-        glass = sp.getBoolean("glass", true);
-        try {
-            cm = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
-            clipListener = this::readClip;
-            cm.addPrimaryClipChangedListener(clipListener);
-        } catch (Throwable t) { cm = null; }
-    }
-
-    @Override public void onDestroy() {
-        try { if (cm != null && clipListener != null) cm.removePrimaryClipChangedListener(clipListener); } catch (Throwable t) { }
-        super.onDestroy();
-    }
-
-    @Override public boolean onEvaluateFullscreenMode() { return false; }
-
-    @Override public View onCreateInputView() {
-        root = new FrameLayout(this);
-        root.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
-        kb = new LinearLayout(this);
-        kb.setOrientation(LinearLayout.VERTICAL);
-        root.addView(kb, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-        applyGlass();
-        draw();
-        return root;
-    }
-
-    @Override public void onConfigurationChanged(Configuration c) {
-        super.onConfigurationChanged(c);
-        if (root != null) draw();
-    }
-
-    @Override public void onUpdateSelection(int a, int b, int c, int d, int e, int f) {
-        super.onUpdateSelection(a, b, c, d, e, f);
-        refresh();
-    }
-
-    @Override public void onStartInputView(EditorInfo info, boolean restarting) {
-        super.onStartInputView(info, restarting);
-        applyGlass();
-        readClip();
-        if (root != null && (mode != 0 || searching)) { mode = 0; searching = false; query = ""; draw(); }
-        updatePreview();
-        if (restarting || info == null) return;
-        int cls = info.inputType & InputType.TYPE_MASK_CLASS;
-        int var = info.inputType & InputType.TYPE_MASK_VARIATION;
-        if (cls != InputType.TYPE_CLASS_TEXT) return;
-        if (var == InputType.TYPE_TEXT_VARIATION_PASSWORD
-            || var == InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD
-            || var == InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD
-            || var == InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS) return;
-        // Do not insert color tags automatically when an input field opens.
-        // Color tags are inserted only when the user taps a color swatch.
-    }
-
-    // ---------- glass (translucent) ----------
-    int keyc() { return glass ? 0xB03A3A42 : 0xFF3A3A42; }
-    int spc() { return glass ? 0xA026262C : 0xFF26262C; }
-
-    void applyGlass() {
-        if (root != null) root.setBackgroundColor(glass ? 0x8C101014 : 0xFF1B1B1F);
-        try {
-            Window w = getWindow().getWindow();
-            if (w != null && Build.VERSION.SDK_INT >= 31) w.setBackgroundBlurRadius(glass ? 50 : 0);
-        } catch (Throwable t) { }
-    }
-
-    void toggleGlass() {
-        glass = !glass;
-        sp.edit().putBoolean("glass", glass).apply();
-        applyGlass();
-        draw();
-    }
-
-    // ---------- text actions ----------
-    void insertTag(String hex) {
-        InputConnection ic = getCurrentInputConnection();
-        if (ic == null) return;
-        ic.beginBatchEdit();
-        // Insert the opening tag, then the closing tag while keeping the caret between them.
-        ic.commitText("<c" + hex + ">", 1);
-        ic.commitText("</c>", 0);
-        ic.endBatchEdit();
-    }
-
-    // If the cursor is already inside a color tag, swap its color; otherwise insert a new pair
-    void applyColor(String hex) {
-        InputConnection ic = getCurrentInputConnection();
-        if (ic == null) return;
-        CharSequence bc = ic.getTextBeforeCursor(500, 0);
-        String before = bc == null ? "" : bc.toString();
-        Matcher m = OPENTAG.matcher(before);
-        int ts = -1;
-        while (m.find()) ts = m.start();
-        if (ts >= 0) {
-            String seg = before.substring(ts);
-            if (!seg.contains("</c>")) {
-                String content = seg.substring(9);
-                ic.beginBatchEdit();
-                ic.deleteSurroundingText(seg.length(), 0);
-                ic.commitText("<c" + hex + ">" + content, 1);
-                ic.endBatchEdit();
-                return;
-            }
-        }
-        insertTag(hex);
-    }
-
-    void pick(String hex) {
-        sp.edit().putString("c", hex).apply();
-        applyColor(hex);
-        if (mode == 1) { mode = 0; draw(); }
-    }
-
-    void skipClose() {
-        InputConnection ic = getCurrentInputConnection();
-        if (ic == null) return;
-        CharSequence a = ic.getTextAfterCursor(4, 0);
-        if (a != null && a.toString().equals("</c>")) {
-            ExtractedText et = ic.getExtractedText(new ExtractedTextRequest(), 0);
-            if (et != null) { int p = et.selectionStart + 4; ic.setSelection(p, p); }
-        }
-    }
-
-    void typeReal(String s) {
-        InputConnection ic = getCurrentInputConnection();
-        if (ic != null) ic.commitText(s, 1);
-    }
-
-    void type(String s) {
-        if (searching) { query += s; updateResults(); refresh(); return; }
-        typeReal(s);
-    }
-
-    void del() {
-        if (searching) {
-            if (!query.isEmpty()) query = query.substring(0, query.length() - 1);
-            updateResults(); refresh();
-            return;
-        }
-        sendDownUpKeyEvents(KeyEvent.KEYCODE_DEL);
-    }
-
-    void replaceLast(String base, String alt) {
-        if (searching) {
-            if (query.endsWith(base)) query = query.substring(0, query.length() - base.length());
-        } else {
-            InputConnection ic = getCurrentInputConnection();
-            if (ic != null) ic.deleteSurroundingText(base.length(), 0);
-        }
-        type(alt);
-    }
-
-    // ---------- preview ----------
-    void add(SpannableStringBuilder sb, String t, int col) {
-        int st = sb.length();
-        sb.append(t);
-        sb.setSpan(new ForegroundColorSpan(col), st, sb.length(), 0);
-        int lum = (Color.red(col) * 299 + Color.green(col) * 587 + Color.blue(col) * 114) / 1000;
-        if (lum < 70) sb.setSpan(new BackgroundColorSpan(0xFFBBBBBB), st, sb.length(), 0);
-    }
-
-    void updatePreview() {
-        if (preview == null) return;
-        if (searching) { preview.setText("🔍 " + query + "|"); return; }
-        InputConnection ic = getCurrentInputConnection();
-        if (ic == null) return;
-        CharSequence b = ic.getTextBeforeCursor(80, 0), a = ic.getTextAfterCursor(80, 0);
-        String s = (b == null ? "" : b.toString()) + "|" + (a == null ? "" : a.toString());
-        SpannableStringBuilder sb = new SpannableStringBuilder();
-        Matcher m = TAG.matcher(s);
-        int last = 0, col = Color.WHITE;
-        while (m.find()) {
-            add(sb, s.substring(last, m.start()), col);
-            add(sb, m.group(), 0xFF777777);
-            col = m.group(1) != null ? Color.parseColor("#" + m.group(1)) : Color.WHITE;
-            last = m.end();
-        }
-        add(sb, s.substring(last), col);
-        preview.setText(sb);
-    }
-
-    // one debounced preview refresh instead of one per key
-    void refresh() {
-        h.removeCallbacks(previewTask);
-        h.postDelayed(previewTask, 60);
-    }
-
-    // ---------- clipboard history ----------
-    void readClip() {
-        try {
-            if (cm == null) return;
-            ClipData d = cm.getPrimaryClip();
-            if (d == null || d.getItemCount() == 0) return;
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N
-                && d.getDescription() != null
-                && d.getDescription().getExtras() != null
-                && d.getDescription().getExtras().getBoolean("android.content.extra.IS_SENSITIVE", false)) return;
-            CharSequence c = d.getItemAt(0).coerceToText(this);
-            if (c != null) addClip(c.toString(), false);
-        } catch (Throwable t) { }
-    }
-
-    List<String[]> loadClips() {
-        List<String[]> l = new ArrayList<>();
-        try {
-            JSONArray a = new JSONArray(sp.getString("clip", "[]"));
-            for (int i = 0; i < a.length(); i++) {
-                JSONObject o = a.getJSONObject(i);
-                l.add(new String[]{o.getString("t"), o.optBoolean("p") ? "1" : "0"});
-            }
-        } catch (Exception e) { }
-        return l;
-    }
-
-    void saveClips(List<String[]> l) {
-        try {
-            JSONArray a = new JSONArray();
-            for (String[] s : l) {
-                JSONObject o = new JSONObject();
-                o.put("t", s[0]); o.put("p", "1".equals(s[1]));
-                a.put(o);
-            }
-            sp.edit().putString("clip", a.toString()).apply();
-        } catch (Exception e) { }
-    }
-
-    void addClip(String t, boolean pin) {
-        if (t == null) return;
-        t = t.trim();
-        if (t.isEmpty() || t.length() > 1000) return;
-        List<String[]> old = loadClips();
-        List<String[]> l = new ArrayList<>();
-        boolean p = pin;
-        for (String[] s : old) {
-            if (s[0].equals(t)) p = p || "1".equals(s[1]);
-            else l.add(s);
-        }
-        l.add(0, new String[]{t, p ? "1" : "0"});
-        int unp = 0;
-        for (String[] s : l) if ("0".equals(s[1])) unp++;
-        for (int i = l.size() - 1; i >= 0 && unp > 30; i--)
-            if ("0".equals(l.get(i)[1])) { l.remove(i); unp--; }
-        saveClips(l);
-        if (mode == 3 && root != null) draw();
-    }
-
-    void saveField() {
-        InputConnection ic = getCurrentInputConnection();
-        if (ic == null) return;
-        CharSequence b = ic.getTextBeforeCursor(1500, 0), a = ic.getTextAfterCursor(1500, 0);
-        String t = (b == null ? "" : b.toString()) + (a == null ? "" : a.toString());
-        if (t.trim().isEmpty()) return;
-        addClip(t, true);
-        Toast.makeText(this, ar ? "تم الحفظ 📌" : "Saved 📌", Toast.LENGTH_SHORT).show();
-    }
-
-    void clearClips() {
-        List<String[]> l = new ArrayList<>();
-        for (String[] s : loadClips()) if ("1".equals(s[1])) l.add(s);
-        saveClips(l);
-        draw();
-    }
-
-    void togglePin(String t) {
-        List<String[]> l = loadClips();
-        for (String[] s : l) if (s[0].equals(t)) s[1] = "1".equals(s[1]) ? "0" : "1";
-        saveClips(l);
-        draw();
-    }
-
-    void delClip(String t) {
-        List<String[]> l = new ArrayList<>();
-        for (String[] s : loadClips()) if (!s[0].equals(t)) l.add(s);
-        saveClips(l);
-        draw();
-    }
-
-    // ---------- favorite emojis ----------
-    String[] favs() {
-        String f = sp.getString("fav", "");
-        return f.isEmpty() ? new String[0] : f.split(" ");
-    }
-
-    void toggleFav(String e, boolean remove) {
-        List<String> l = new ArrayList<>(Arrays.asList(favs()));
-        if (remove) l.remove(e); else if (!l.contains(e)) l.add(e);
-        StringBuilder sb = new StringBuilder();
-        for (String x : l) { if (sb.length() > 0) sb.append(' '); sb.append(x); }
-        sp.edit().putString("fav", sb.toString()).apply();
-        Toast.makeText(this, remove ? "تم الحذف" : "أُضيف إلى ⭐", Toast.LENGTH_SHORT).show();
-    }
-
-    // ---------- emoji search ----------
-    String norm(String s) {
-        s = s.toLowerCase(Locale.ROOT);
-        StringBuilder b = new StringBuilder();
-        for (int i = 0; i < s.length(); i++) {
-            char c = s.charAt(i);
-            if ((c >= 0x064B && c <= 0x0652) || c == 0x0640) continue;
-            if (c == 'أ' || c == 'إ' || c == 'آ' || c == 'ٱ') c = 'ا';
-            else if (c == 'ى' || c == 'ئ') c = 'ي';
-            else if (c == 'ة') c = 'ه';
-            else if (c == 'ؤ') c = 'و';
-            b.append(c);
-        }
-        return b.toString();
-    }
-
-    List<String> search(String q) {
-        List<String> out = new ArrayList<>();
-        String nq = norm(q.trim());
-        if (nq.isEmpty()) return out;
-        Set<String> seen = new LinkedHashSet<>();
-        for (String g : GROUPS) {
-            int p = g.indexOf('|');
-            boolean hit = false;
-            for (String k : norm(g.substring(0, p)).split(" "))
-                if (!k.isEmpty() && k.contains(nq)) { hit = true; break; }
-            if (hit) for (String e : g.substring(p + 1).split(" ")) if (!e.isEmpty()) seen.add(e);
-        }
-        out.addAll(seen);
-        return out;
-    }
-
-    void updateResults() {
-        if (resBox == null) return;
-        resBox.removeAllViews();
-        List<String> r = search(query);
-        if (r.isEmpty()) {
-            TextView t = new TextView(this);
-            t.setText(query.isEmpty() ? (ar ? "اكتب: سيارة، قلب، ملابس، نار..." : "type: car, heart, clothes, fire...") : (ar ? "لا نتائج" : "no results"));
-            t.setTextColor(0xFF9999A5); t.setTextSize(14); t.setGravity(Gravity.CENTER_VERTICAL);
-            t.setPadding(dp(10), 0, dp(10), 0);
-            t.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, kh + 2 * mg));
-            resBox.addView(t);
-            return;
-        }
-        for (final String e : r) {
-            TextView c = new TextView(this);
-            c.setText(e); c.setGravity(Gravity.CENTER);
-            c.setTextSize(land ? 18 : 24);
-            c.setLayoutParams(new LinearLayout.LayoutParams(dp(44), kh + 2 * mg));
-            c.setOnClickListener(v -> { feedback(v); typeReal(e); });
-            resBox.addView(c);
-        }
-    }
-
-    // ---------- helpers ----------
-    int dp(int v) { return (int) (v * getResources().getDisplayMetrics().density + 0.5f); }
-
-    GradientDrawable rect(int c, int r) {
-        GradientDrawable g = new GradientDrawable();
-        g.setColor(c); g.setCornerRadius(dp(r));
-        return g;
-    }
-
-    // the gap between keys is part of the key (inset), so every touch hits a key
-    Drawable bgd(int c) {
-        int l = Color.argb(Color.alpha(c), Math.min(255, Color.red(c) + 50), Math.min(255, Color.green(c) + 50), Math.min(255, Color.blue(c) + 50));
-        StateListDrawable s = new StateListDrawable();
-        s.addState(new int[]{android.R.attr.state_pressed}, rect(l, 7));
-        s.addState(new int[]{}, rect(c, 7));
-        return new InsetDrawable(s, mg);
-    }
-
-    void feedback(View v) {
-        if (am != null) am.playSoundEffect(AudioManager.FX_KEYPRESS_STANDARD);
-        v.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
-    }
-
-    String shade(String hex, float t) {
-        int c = Color.parseColor("#" + hex);
-        int[] x = {Color.red(c), Color.green(c), Color.blue(c)};
-        for (int i = 0; i < 3; i++)
-            x[i] = t > 0 ? Math.round(x[i] + (255 - x[i]) * t) : Math.round(x[i] * (1 + t));
-        return String.format(Locale.US, "%02x%02x%02x", x[0], x[1], x[2]);
-    }
-
-    String[] upper(String[] a) {
-        String[] o = new String[a.length];
-        for (int i = 0; i < a.length; i++) o[i] = a[i].toUpperCase(Locale.ROOT);
-        return o;
-    }
-
-    boolean isMark(String a) { return a.length() == 1 && a.charAt(0) >= 0x064B && a.charAt(0) <= 0x0652; }
-
-    // ---------- popups ----------
-    void place(View key, View v, int w, int hh) {
-        int[] k = new int[2], r = new int[2];
-        key.getLocationInWindow(k);
-        root.getLocationInWindow(r);
-        int x = k[0] - r[0] + key.getWidth() / 2 - w / 2;
-        x = Math.max(0, Math.min(x, root.getWidth() - w));
-        int y = Math.max(0, k[1] - r[1] - hh);
-        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(w, hh, Gravity.TOP | Gravity.LEFT);
-        lp.leftMargin = x; lp.topMargin = y;
-        root.addView(v, lp);
-        ov = v;
-    }
-
-    void hideOverlay() {
-        if (ov != null && root != null) root.removeView(ov);
-        ov = null;
-        altCells.clear();
-    }
-
-    void showBubble(View key, String t) {
-        hideOverlay();
-        TextView b = new TextView(this);
-        b.setText(t); b.setGravity(Gravity.CENTER); b.setTextColor(Color.WHITE);
-        b.setTextSize(land ? 20 : 26);
-        b.setBackground(rect(0xFF4A4A56, 10));
-        place(key, b, Math.max(dp(46), key.getWidth()), kh + dp(10));
-    }
-
-    void showAlts(View key, String[] alts) {
-        hideOverlay();
-        altVals = alts; altSel = -1;
-        altCw = dp(land ? 36 : 42);
-        int ch = dp(land ? 36 : 46);
-        LinearLayout l = new LinearLayout(this);
-        l.setOrientation(LinearLayout.HORIZONTAL);
-        l.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
-        l.setBackground(rect(0xFF55555F, 10));
-        l.setPadding(dp(3), dp(3), dp(3), dp(3));
-        for (String a : alts) {
-            TextView c = new TextView(this);
-            c.setText(isMark(a) ? "ـ" + a : a);
-            c.setGravity(Gravity.CENTER); c.setTextColor(Color.WHITE);
-            c.setTextSize(land ? 16 : 21);
-            c.setLayoutParams(new LinearLayout.LayoutParams(altCw, ch));
-            l.addView(c); altCells.add(c);
-        }
-        place(key, l, alts.length * altCw + dp(6), ch + dp(6));
-    }
-
-    void selectAlt(float rx) {
-        if (ov == null || altCells.isEmpty()) return;
-        int[] l = new int[2];
-        ov.getLocationOnScreen(l);
-        int i = (int) Math.floor((rx - l[0] - dp(3)) / (float) altCw);
-        if (i < 0 || i >= altCells.size()) i = -1;
-        if (i == altSel) return;
-        altSel = i;
-        for (int j = 0; j < altCells.size(); j++)
-            altCells.get(j).setBackground(j == i ? rect(ACC, 8) : null);
-    }
-
-    // ---------- keys ----------
-    // The character is typed the moment the finger touches (fast). Holding longer opens the
-    // alternatives popup; choosing one replaces the character that was just typed.
-    TextView key(final String label, float w, int bg, final boolean rep, final String[] alts, final boolean bub, final Runnable r) {
-        final TextView b = new TextView(this);
-        b.setText(label); b.setGravity(Gravity.CENTER);
-        b.setTextSize(land ? 15 : 18);
-        b.setTextColor(Color.WHITE);
-        b.setIncludeFontPadding(false);
-        b.setBackground(bgd(bg));
-        b.setLayoutParams(new LinearLayout.LayoutParams(0, kh + 2 * mg, w));
-        final Runnable[] loop = new Runnable[1], lng = new Runnable[1];
-        final boolean[] shown = new boolean[1];
-        loop[0] = () -> { r.run(); refresh(); h.postDelayed(loop[0], 45); };
-        lng[0] = () -> { shown[0] = true; showAlts(b, alts); };
-        b.setOnTouchListener((v, e) -> {
-            switch (e.getActionMasked()) {
-                case MotionEvent.ACTION_DOWN:
-                    v.setPressed(true); feedback(v); shown[0] = false;
-                    if (bub) showBubble(v, label);
-                    r.run(); refresh();
-                    if (rep) h.postDelayed(loop[0], 420);
-                    if (alts != null) h.postDelayed(lng[0], 420);
-                    break;
-                case MotionEvent.ACTION_MOVE:
-                    if (shown[0]) selectAlt(e.getRawX());
-                    break;
-                case MotionEvent.ACTION_UP:
-                    v.setPressed(false);
-                    h.removeCallbacks(loop[0]); h.removeCallbacks(lng[0]);
-                    hideOverlay();
-                    if (shown[0] && altSel >= 0 && altSel < altVals.length) replaceLast(label, altVals[altSel]);
-                    if (bub && shift && !ar) { shift = false; draw(); }
-                    break;
-                case MotionEvent.ACTION_CANCEL:
-                    v.setPressed(false);
-                    h.removeCallbacks(loop[0]); h.removeCallbacks(lng[0]);
-                    hideOverlay();
-                    break;
-            }
-            return true;
-        });
-        return b;
-    }
-
-    TextView fixedW(TextView t, int wdp) {
-        t.setLayoutParams(new LinearLayout.LayoutParams(dp(wdp), kh + 2 * mg));
-        return t;
-    }
-
-    // tap-only button (used inside scrolling areas, so dragging still scrolls)
-    TextView tab(String label, boolean active, final Runnable r) {
-        TextView b = new TextView(this);
-        b.setText(label); b.setGravity(Gravity.CENTER);
-        b.setTextSize(land ? 16 : 20); b.setTextColor(Color.WHITE);
-        b.setBackground(new InsetDrawable(rect(active ? ACT : spc(), 7), mg));
-        b.setLayoutParams(new LinearLayout.LayoutParams(dp(44), kh + 2 * mg));
-        b.setOnClickListener(v -> { feedback(v); r.run(); });
-        return b;
-    }
-
-    LinearLayout row() {
-        LinearLayout l = new LinearLayout(this);
-        l.setOrientation(LinearLayout.HORIZONTAL);
-        l.setGravity(Gravity.CENTER);
-        l.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
-        return l;
-    }
-
-    TextView swatch(final String hex) {
-        return key("", 1f, Color.parseColor("#" + hex), false, null, false, () -> pick(hex));
-    }
-
-    // ---------- layout ----------
-    void draw() {
-        land = getResources().getConfiguration().orientation == Configuration.ORIENTATION_LANDSCAPE;
-        kh = dp(land ? 28 : 40);
-        mg = dp(2);
-        hideOverlay();
-        kb.removeAllViews();
-        resBox = null;
-        kb.setPadding(dp(2), dp(3), dp(2), dp(land ? 3 : 8));
-
-        preview = new TextView(this);
-        preview.setTextSize(land ? 14 : 16);
-        preview.setSingleLine(true);
-        preview.setGravity(Gravity.CENTER_VERTICAL);
-        preview.setTextDirection(View.TEXT_DIRECTION_ANY_RTL);
-        preview.setPadding(dp(10), 0, dp(10), 0);
-        preview.setBackground(new InsetDrawable(rect(glass ? 0xB0101014 : 0xFF101014, 7), mg));
-        preview.setLayoutParams(new LinearLayout.LayoutParams(0, kh + 2 * mg, 1f));
-        LinearLayout pr = row();
-        pr.addView(preview);
-        if (searching) {
-            pr.addView(fixedW(key("✕", 1f, spc(), false, null, false, () -> { searching = false; query = ""; mode = 2; draw(); }), 44));
-        } else {
-            pr.addView(fixedW(key("📋", 1f, spc(), false, null, false, () -> { mode = (mode == 3) ? 0 : 3; draw(); }), 44));
-            pr.addView(fixedW(key("◐", 1f, spc(), false, null, false, this::toggleGlass), 40));
-        }
-        kb.addView(pr);
-
-        if (searching) {
-            HorizontalScrollView hs = new HorizontalScrollView(this);
-            hs.setHorizontalScrollBarEnabled(false);
-            hs.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, kh + 2 * mg));
-            resBox = new LinearLayout(this);
-            resBox.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
-            hs.addView(resBox);
-            kb.addView(hs);
-            buildKeys();
-            updateResults();
-            updatePreview();
-            return;
-        }
-
-        if (mode != 1) {
-            LinearLayout cr = row();
-            for (String hex : COLORS) cr.addView(swatch(hex));
-            cr.addView(key("▼", 1f, spc(), false, null, false, () -> { mode = 1; draw(); }));
-            kb.addView(cr);
-        }
-
-        if (mode == 1) buildPalette();
-        else if (mode == 2) buildEmoji();
-        else if (mode == 3) buildClip();
-        else buildKeys();
-        updatePreview();
-    }
-
-    void buildKeys() {
-        String[][] L = ar ? AR : EN;
-        for (int i = 0; i < L.length; i++) {
-            LinearLayout r = row();
-            if (i == 3) r.addView(key(shift ? "⬆" : "⇧", 1.5f, spc(), false, null, false, () -> { shift = !shift; draw(); }));
-            for (String c : L[i]) {
-                final String out = (!ar && shift) ? c.toUpperCase(Locale.ROOT) : c;
-                String[] a = ALT.get(c);
-                if (a != null && !ar && shift) a = upper(a);
-                r.addView(key(out, 1f, keyc(), false, a, true, () -> type(out)));
-            }
-            if (i == 3) r.addView(key("⌫", 1.5f, spc(), true, null, false, this::del));
-            kb.addView(r);
-        }
-        LinearLayout f = row();
-        final String comma = ar ? "،" : ",";
-        f.addView(key(ar ? "EN" : "ع", 1.3f, spc(), false, null, false, () -> { ar = !ar; shift = false; draw(); }));
-        f.addView(key("🙂", 1f, spc(), false, null, false, () -> { searching = false; query = ""; mode = 2; draw(); }));
-        f.addView(key(comma, 1f, spc(), false, ALT.get(comma), false, () -> type(comma)));
-        f.addView(key("→", 1f, spc(), false, null, false, this::skipClose));
-        f.addView(key(ar ? "مسافة" : "space", 3.4f, keyc(), false, null, false, () -> type(" ")));
-        f.addView(key(".", 1f, spc(), false, ALT.get("."), false, () -> type(".")));
-        f.addView(key("↵", 1.3f, spc(), false, null, false, () -> {
-            if (searching) { searching = false; query = ""; mode = 2; draw(); }
-            else {
-                EditorInfo ei = getCurrentInputEditorInfo();
-                int action = ei == null ? EditorInfo.IME_ACTION_NONE
-                    : (ei.imeOptions & EditorInfo.IME_MASK_ACTION);
-                InputConnection ic = getCurrentInputConnection();
-                if (ic != null && action != EditorInfo.IME_ACTION_NONE
-                    && action != EditorInfo.IME_ACTION_UNSPECIFIED) {
-                    ic.performEditorAction(action);
-                } else {
-                    sendDownUpKeyEvents(KeyEvent.KEYCODE_ENTER);
-                }
-            }
-        }));
-        kb.addView(f);
-    }
-
-    // each column = one color: light -> normal -> dark -> darkest
-    void buildPalette() {
-        float[] ts = {0.55f, 0f, -0.3f, -0.55f};
-        for (float t : ts) {
-            LinearLayout r = row();
-            for (String hex : COLORS) r.addView(swatch(t == 0f ? hex : shade(hex, t)));
-            kb.addView(r);
-        }
-        LinearLayout r = row();
-        for (String hex : EXTRA) r.addView(swatch(hex));
-        kb.addView(r);
-        LinearLayout b = row();
-        b.addView(key(ar ? "ابج" : "ABC", 2f, spc(), false, null, false, () -> { mode = 0; draw(); }));
-        b.addView(key("▲", 1f, spc(), false, null, false, () -> { mode = 0; draw(); }));
-        kb.addView(b);
-    }
-
-    void buildEmoji() {
-        LinearLayout t = row();
-        t.addView(key(ar ? "ابج" : "ABC", 1.6f, spc(), false, null, false, () -> { mode = 0; draw(); }));
-        HorizontalScrollView hs = new HorizontalScrollView(this);
-        hs.setHorizontalScrollBarEnabled(false);
-        hs.setLayoutParams(new LinearLayout.LayoutParams(0, kh + 2 * mg, 6f));
-        LinearLayout tl = new LinearLayout(this);
-        tl.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
-        for (int i = 0; i < TAB_ICON.length; i++) {
-            final int ti = i;
-            final int target = (i == TAB_ICON.length - 1) ? CAT.length : i - 1;
-            tl.addView(tab(TAB_ICON[i], i > 0 && cat == target, () -> {
-                if (ti == 0) { searching = true; query = ""; draw(); }
-                else { cat = target; draw(); }
-            }));
-        }
-        hs.addView(tl);
-        t.addView(hs);
-        t.addView(key("⌫", 1.4f, spc(), true, null, false, this::del));
-        kb.addView(t);
-
-        ScrollView sv = new ScrollView(this);
-        sv.setVerticalScrollBarEnabled(false);
-        sv.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 4 * (kh + 2 * mg)));
-        LinearLayout col = new LinearLayout(this);
-        col.setOrientation(LinearLayout.VERTICAL);
-        final boolean isFav = cat >= CAT.length;
-        String[] em = isFav ? favs() : CAT[cat].split(" ");
-        if (isFav && em.length == 0) {
-            TextView hint = new TextView(this);
-            hint.setText("اضغط مطولاً على أي إيموجي في الفئات لإضافته هنا ⭐\nواضغط مطولاً على إيموجي هنا لحذفه");
-            hint.setTextColor(0xFF9999A5);
-            hint.setTextSize(14);
-            hint.setGravity(Gravity.CENTER);
-            hint.setPadding(dp(12), dp(16), dp(12), dp(16));
-            col.addView(hint);
-        }
-        for (int i = 0; i < em.length; i += 8) {
-            LinearLayout r = row();
-            for (int j = i; j < i + 8; j++) {
-                TextView c = new TextView(this);
-                c.setGravity(Gravity.CENTER);
-                c.setTextSize(land ? 18 : 24);
-                c.setLayoutParams(new LinearLayout.LayoutParams(0, kh + dp(8), 1f));
-                if (j < em.length) {
-                    final String e = em[j];
-                    c.setText(e);
-                    c.setOnClickListener(v -> { feedback(v); typeReal(e); });
-                    c.setOnLongClickListener(v -> {
-                        v.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
-                        toggleFav(e, isFav);
-                        if (isFav) draw();
-                        return true;
-                    });
-                }
-                r.addView(c);
-            }
-            col.addView(r);
-        }
-        sv.addView(col);
-        kb.addView(sv);
-    }
-
-    void buildClip() {
-        LinearLayout t = row();
-        t.addView(key(ar ? "ابج" : "ABC", 1.6f, spc(), false, null, false, () -> { mode = 0; draw(); }));
-        t.addView(key("💾 " + (ar ? "حفظ" : "save"), 1.8f, spc(), false, null, false, this::saveField));
-        t.addView(key("🗑 " + (ar ? "مسح" : "clear"), 1.4f, spc(), false, null, false, this::clearClips));
-        kb.addView(t);
-
-        ScrollView sv = new ScrollView(this);
-        sv.setVerticalScrollBarEnabled(false);
-        sv.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 4 * (kh + 2 * mg)));
-        LinearLayout col = new LinearLayout(this);
-        col.setOrientation(LinearLayout.VERTICAL);
-
-        List<String[]> all = loadClips(), items = new ArrayList<>();
-        for (String[] s : all) if ("1".equals(s[1])) items.add(s);
-        for (String[] s : all) if (!"1".equals(s[1])) items.add(s);
-        if (items.isEmpty()) {
-            TextView hint = new TextView(this);
-            hint.setText(ar ? "انسخ أي نص وسيظهر هنا\n💾 يحفظ ما كتبته في الخانة كنص مثبّت" : "Copy any text and it appears here\n💾 saves what you typed as a pinned text");
-            hint.setTextColor(0xFF9999A5);
-            hint.setTextSize(14);
-            hint.setGravity(Gravity.CENTER);
-            hint.setPadding(dp(12), dp(16), dp(12), dp(16));
-            col.addView(hint);
-        }
-        for (final String[] s : items) {
-            final String text = s[0];
-            boolean pinned = "1".equals(s[1]);
-            LinearLayout it = row();
-            it.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, kh + dp(8)));
-            TextView tv = new TextView(this);
-            tv.setText(text.replace("\n", " "));
-            tv.setTextColor(Color.WHITE);
-            tv.setTextSize(land ? 13 : 15);
-            tv.setSingleLine(true);
-            tv.setEllipsize(TextUtils.TruncateAt.END);
-            tv.setGravity(Gravity.CENTER_VERTICAL);
-            tv.setTextDirection(View.TEXT_DIRECTION_ANY_RTL);
-            tv.setPadding(dp(10), 0, dp(10), 0);
-            tv.setBackground(new InsetDrawable(rect(keyc(), 7), dp(2)));
-            tv.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f));
-            tv.setOnClickListener(v -> { feedback(v); typeReal(text); });
-            it.addView(tv);
-            TextView pin = new TextView(this);
-            pin.setText("📌"); pin.setGravity(Gravity.CENTER);
-            pin.setTextSize(land ? 14 : 18);
-            pin.setAlpha(pinned ? 1f : 0.35f);
-            pin.setLayoutParams(new LinearLayout.LayoutParams(dp(40), ViewGroup.LayoutParams.MATCH_PARENT));
-            pin.setOnClickListener(v -> togglePin(text));
-            it.addView(pin);
-            TextView x = new TextView(this);
-            x.setText("✕"); x.setGravity(Gravity.CENTER);
-            x.setTextColor(0xFFCC6666);
-            x.setTextSize(land ? 14 : 18);
-            x.setLayoutParams(new LinearLayout.LayoutParams(dp(40), ViewGroup.LayoutParams.MATCH_PARENT));
-            x.setOnClickListener(v -> delClip(text));
-            it.addView(x);
-            col.addView(it);
-        }
-        sv.addView(col);
-        kb.addView(sv);
-    }
-}
-EOF
-python3 - <<'EOF'
-import os
-s=open('/home/claude/coc/app/src/main/java/com/kiwi/cockeyboard/KbService.java',encoding='utf-8').read()
-print(s.count('{')-s.count('}'), s.count('(')-s.count(')'), s.count('[')-s.count(']'))
-os.chdir('/home/claude/coc')
-files=["settings.gradle","build.gradle","gradle.properties","app/build.gradle","app/src/main/AndroidManifest.xml","app/src/main/res/xml/method.xml","app/src/main/res/values/strings.xml","app/src/main/java/com/kiwi/cockeyboard/KbService.java"]
-for f in files:
-    if not os.path.isfile(f):
-        raise FileNotFoundError(f"Missing project file: {f}")
-out=["name: Build APK","on:","  push:","  workflow_dispatch:","jobs:","  build:","    runs-on: ubuntu-latest","    steps:",
-"      - uses: actions/setup-java@v4","        with:","          distribution: temurin","          java-version: '17'",
-"      - uses: gradle/actions/setup-gradle@v4","        with:","          gradle-version: '8.7'",
-"      - name: Create project files","        run: |"]
-ind=" "*10
-out.append(ind+"test -n \"${{ secrets.KEYSTORE_BASE64 }}\" || { echo 'Missing KEYSTORE_BASE64 secret' >&2; exit 1; }")
-out.append(ind+"printf '%s' \"${{ secrets.KEYSTORE_BASE64 }}\" | base64 --decode > ks.jks")
-for f in files:
-    out.append(ind+("mkdir -p "+os.path.dirname(f) if os.path.dirname(f) else "true"))
-    out.append(ind+"cat > "+f+" <<'EOF_FILE'")
-    for l in open(f,encoding='utf-8').read().rstrip("\n").split("\n"):
-        out.append(ind+l if l else "")
-    out.append(ind+"EOF_FILE")
-out+=["      - name: Build release APK","        env:","          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}","          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}","          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}","        run: gradle assembleRelease","      - uses: actions/upload-artifact@v4","        with:","          name: COCKeyboard-apk","          path: app/build/outputs/apk/release/*.apk"]
-open("/mnt/user-data/outputs/build.yml","w",encoding="utf-8").write("\n".join(out)+"\n")
-print("workflow written: /mnt/user-data/outputs/build.yml")
-EOF
+name: Build APK
+on: [push, workflow_dispatch]
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: 8.7 }
+      - name: Create project files
+        run: |
+          echo 'MIIJ/gIBAzCCCagGCSqGSIb3DQEHAaCCCZkEggmVMIIJkTCCBagGCSqGSIb3DQEHAaCCBZkEggWVMIIFkTCCBY0GCyqGSIb3DQEMCgECoIIFQDCCBTwwZgYJKoZIhvcNAQUNMFkwOAYJKoZIhvcNAQUMMCsEFBk+TZHu8KCqH6bLc0npmseH+p86AgInEAIBIDAMBggqhkiG9w0CCQUAMB0GCWCGSAFlAwQBKgQQB8CDRFPivQpFRYqPZnvhZwSCBNDAcvY+urde6SQTbmxQBbDJuo7RToKofQtcAvJofSsYwkoq4NQIMhEk90x1qfQg1KPWIooyZSCHlPdu2oiyzotxjvh7b4c2hjhgNlv/P1UlsDBgysRjoThUZhj8wxoUJbAodIZbq3oUpjbqNN6cwdDbDYEA66dZYByfjgxFhDqcyEZ3muNfP6gg4yOk2jxp3I+4p+d/AE4SefinuRlCPQJ6PM2E6z3ekYDK9o2dST6FKTv2geY3hIb2/0Ui81ZpN9BBVj+BmrVfri/yrMiOgs5TOtWdmrVPe7jYsnvLGsRVbfOafFg3c5xFKmr0cYNnKv0edEq6ijNQZOHTT3hTjVuywMLHStqt/vZwuaZ8mafx1XCYR27ziD1ADZQqGoKHJkNjHhY/1LjoWhyR+J4rCcJtkBkpQsbCyEuL+gTVtmaTj9rZX20Hoe+rIJJrfj5PlHcI49xV9QcMUkqcujCMwxhGdGffcG2p0rkz5uumr6BMDvEEL+5FqwxUhKxd3EAFSzgDppBfYB5utGwTB2bhfNp9ibsggh1DVRTVFkEHCJFh25qWcxvZa9Vpy463N1PJxVxGlEy6MDFoL9Z8FmIgdzqdTjfzHHOlukvRtZrm/LZ3qAK1jVl05vcpF0PfOhrZh1QEHcKwG0wBfvjD0Y5uCfce0Zq0pVgTkNmyj61rvmwEPpZtgOe2/zMQiBwCAYK8k/25ySJDf4Ek7Fm4ef2yf1WyR3OFTX+Op9cHPg+xnHkYiQ4sM9OoqNR6Bqk1B9bhv8lqzUz1m/kFLFyOodWYHpuDec+jJ+YqXsJ06R7LalUmixH7WmP5NAtqoaOGTTLkdFUhPqLD+pVmi+bo+9RRWowIWnqVDmkgFxPFJNCQl/z7bPRP9QkZg0psnaVtL6LAIxJPQ0yO3eQQ3SDOBdK4Ogd6aa44AfLwh9bCOnVbd5eLCv8loG1gnghQWU2iDVXGJ4PpH+rmHLygOG09S2sATZ9WUZjLtZFvzmsTLBtQ8CfEzBk9MfwEW1/SishEk41jOFi6VwZzteXHtYwSP+kBLE8Vb16Dw74Zu6GPJb6mTZXJ4SmW/o5C7elW/Z3QUwY8VAn1c9rw6nwM7TQ3w92kDlz5mZImQGpK8VU9DhNmOtFEp2vKQYkZ4dtKXxiean22246x7RMHxb168lQlmLgW3DjE4rddmaKWkEbZRp19Ic1XmzTktZefLBn1eaAW37RjS5dFsfdMHyB0n6J7+ibaj/4hsy81sKifPhqnSXU56g7tUQ6haqMtYQRluA6DQjNs27xMZHzmBJtD5C634FeJdlb1WkBihATOXFTAx/E+Boq2T5liJ49sVWN6+JsSDQjWjsrKQlBJU1BpFFjwz4gq8HwTF8LcTaxUmwt1oUDrHs/zmwIlkMxFeCqGjRIKJPte3IcExkoAXgykyW4ZlN4ZS0NruNvGyz7koMWbo4+wLl13IvKuXLkb9YqUvcQ7XqWuCwnh6MVWrp20xAw6G0niQIxOSO66rk93lxbjnqtsHE+7yGTh2ikyBOCu+Kz86JPw4kUt3ToFwdjxp4PBrcx71qnEVCUiOdqik6qhlxb4/HZjaJTDY0bWiL2Jh6bJ1IIbMGnKpEf27oMF9ELEDPutuUzoAEMxIv8ag4ajjBBIUJPGfjE6MBUGCSqGSIb3DQEJFDEIHgYAawBlAHkwIQYJKoZIhvcNAQkVMRQEElRpbWUgMTc5NjcwNDkzMjU0MzCCA+EGCSqGSIb3DQEHBqCCA9IwggPOAgEAMIIDxwYJKoZIhvcNAQcBMGYGCSqGSIb3DQEFDTBZMDgGCSqGSIb3DQEFDDArBBTp/xXMTJ0qxV8qo5b/6KIvztxILQICJxACASAwDAYIKoZIhvcNAgkFADAdBglghkgBZQMEASoEELuW2ALCq600FLxh+j0xql+AggNQfSHd3e/hF2/V+/h06GSZaA0qmOtYPcTvhIQGlnXnw1TJkdyj+euhsLBM0w6CWa8C6WJg1Cm3wVUAMM8Ak4BXW/IUBzjzbs/RcdLi4h5bRvELsvJMBRu3p3wJJcKx2zk44JXu4OTGzbEc9XwlG68u81a8Cv3xxlEdb4SAmwRt5HIxbCedDoxznpxYmx5uP1wBIH10gkO2HqXVkizZ7MvLNuw7EkBC8cLc5i6T/gpDTzK7AI3xEtY4n3FiOsZMsTnady8NgDzIMJfTeXtvdQ0C5B9NEEDz7IhHEAsEDg04Ez+OosjqYs/sTyvY4Yo9HMjj/c8X5/XbQmpmTI3gucZWkf6dF1bQiD/LhWuN5b5jvGAsi9JX0823vLTCGjSFK05FMFDDfx947vMHkP41Dok8YBjb1uX+tYEDUiu5erTyutCYwInNXLozEuQ2P8YevSHF+cR0Ucldd19XTlnyq8Ea1Z/L+biKHLPost0DZjCCUVvOhnE7J6JbzOTyR3uaPPNGF3w+badyCXQWeyLw3t9hvFt57sOjikqGxPDUgIeE/iYUFe7B7vWNxsMYeOiQdEh+xw68M6963MMjCPWiA1GUjgFtMdK7rL0UKFW3GYAvZRKv9xeU3ubrbTf4y1gbvYsLSL0tg26sbZ18iBSUMFesoCWYUFKlKd1h+Duc/I4+W8RbnaZh5nSR35MoZ4CfIp5Qdt7ikXJbZYx6SDVriGJ9jee6OwH6GUYLdTk5zYFvhORat8Iu5XvQsQv8XLlDpLTfpcc0XmBOjNgwojaxYj2QIsLygXoQRkNxyMKjpEULhi7y2KqUQF8ablgkv+xOnyiRU/i/L1qNPgHhcRu7dbnOv1MeukDmCADCtouvO9Z4Il3Re1K+KR1eE0NJ1xDBDyo4PfNKeQyf1MGQQvW2F5P5Ai+slaGVgW1IQnQB5gg+r36xvoKO+WbnhSLC/Ei816ST3b8qf07QHlKcK1IbybpArnaeLgwPAWZzLXkLhsZKb9LZgzQvJwHMKkHujXNCf6FX17L1hYKLTQkUF0Ki2DqOqxHoWcycVPtZ4cgbqsq0XYlKuwFKbSfa73w3ucW0MP1tsy1MAHiVEfCF82pJd4Sb8p1+Rr/cJl7D8ys3VIKnrPQwTTAxMA0GCWCGSAFlAwQCAQUABCAw9Ow3Nza+s09p6Oapw4txfbtlA74BK/GGvlYhLxkaSAQUuJxIEinVni7p5Qs6UYYWE8kks9QCAicQ' | base64 -d > ks.jks
+          true
+          cat > settings.gradle <<'EOF_FILE'
+          pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
+          dependencyResolutionManagement { repositories { google(); mavenCentral() } }
+          rootProject.name = "COCKeyboard"
+          include ':app'
+          EOF_FILE
+          true
+          cat > build.gradle <<'EOF_FILE'
+          plugins { id 'com.android.application' version '8.5.2' apply false }
+          EOF_FILE
+          true
+          cat > gradle.properties <<'EOF_FILE'
+          android.useAndroidX=true
+          org.gradle.jvmargs=-Xmx2g
+          EOF_FILE
+          mkdir -p app
+          cat > app/build.gradle <<'EOF_FILE'
+          plugins { id 'com.android.application' }
+          android {
+              namespace 'com.kiwi.cockeyboard'
+              compileSdk 34
+              defaultConfig {
+                  applicationId 'com.kiwi.cockeyboard'
+                  minSdk 24
+                  targetSdk 34
+                  versionCode 5
+                  versionName "1.4"
+              }
+              signingConfigs {
+                  rel {
+                      storeFile file('../ks.jks')
+                      storePassword 'kiwikey123'
+                      keyAlias 'key'
+                      keyPassword 'kiwikey123'
+                  }
+              }
+              buildTypes { release { minifyEnabled false; signingConfig signingConfigs.rel } }
+              compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+          }
+          EOF_FILE
+          mkdir -p app/src/main
+          cat > app/src/main/AndroidManifest.xml <<'EOF_FILE'
+          <?xml version="1.0" encoding="utf-8"?>
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+              <application android:label="@string/app_name" android:allowBackup="false">
+                  <service android:name=".KbService"
+                      android:label="@string/app_name"
+                      android:permission="android.permission.BIND_INPUT_METHOD"
+                      android:exported="true">
+                      <intent-filter><action android:name="android.view.InputMethod"/></intent-filter>
+                      <meta-data android:name="android.view.im" android:resource="@xml/method"/>
+                  </service>
+              </application>
+          </manifest>
+          EOF_FILE
+          mkdir -p app/src/main/res/xml
+          cat > app/src/main/res/xml/method.xml <<'EOF_FILE'
+          <?xml version="1.0" encoding="utf-8"?>
+          <input-method xmlns:android="http://schemas.android.com/apk/res/android" />
+          EOF_FILE
+          mkdir -p app/src/main/res/values
+          cat > app/src/main/res/values/strings.xml <<'EOF_FILE'
+          <resources><string name="app_name">كيبورد كلاش</string></resources>
+          EOF_FILE
+          mkdir -p app/src/main/java/com/kiwi/cockeyboard
+          cat > app/src/main/java/com/kiwi/cockeyboard/KbService.java <<'EOF_FILE'
+          package com.kiwi.cockeyboard;
+
+          import android.content.ClipData;
+          import android.content.ClipboardManager;
+          import android.content.SharedPreferences;
+          import android.content.res.Configuration;
+          import android.graphics.Color;
+          import android.graphics.drawable.Drawable;
+          import android.graphics.drawable.GradientDrawable;
+          import android.graphics.drawable.InsetDrawable;
+          import android.graphics.drawable.StateListDrawable;
+          import android.inputmethodservice.InputMethodService;
+          import android.media.AudioManager;
+          import android.os.Build;
+          import android.os.Handler;
+          import android.os.Looper;
+          import android.text.InputType;
+          import android.text.SpannableStringBuilder;
+          import android.text.TextUtils;
+          import android.text.style.BackgroundColorSpan;
+          import android.text.style.ForegroundColorSpan;
+          import android.view.Gravity;
+          import android.view.HapticFeedbackConstants;
+          import android.view.KeyEvent;
+          import android.view.MotionEvent;
+          import android.view.View;
+          import android.view.ViewGroup;
+          import android.view.Window;
+          import android.view.inputmethod.EditorInfo;
+          import android.view.inputmethod.ExtractedText;
+          import android.view.inputmethod.ExtractedTextRequest;
+          import android.view.inputmethod.InputConnection;
+          import android.widget.FrameLayout;
+          import android.widget.HorizontalScrollView;
+          import android.widget.LinearLayout;
+          import android.widget.ScrollView;
+          import android.widget.TextView;
+          import android.widget.Toast;
+          import java.util.ArrayList;
+          import java.util.Arrays;
+          import java.util.HashMap;
+          import java.util.LinkedHashSet;
+          import java.util.List;
+          import java.util.Locale;
+          import java.util.Map;
+          import java.util.Set;
+          import java.util.regex.Matcher;
+          import java.util.regex.Pattern;
+          import org.json.JSONArray;
+          import org.json.JSONObject;
+
+          public class KbService extends InputMethodService {
+              static final int ACC = 0xFFD62828, ACT = 0xFF55556A;
+              static final String[] COLORS = {"ff0000","ff8c00","ffd700","00c800","00e5ff","3b82f6","b44cff","ff4da6","ffffff"};
+              static final String[] EXTRA = {"000000","cccccc","888888","8b5a2b","c9a227","14b8a6","a3e635","7f1d1d","1e3a8a"};
+              static final String[] TAB_ICON = {"🔍","😀","❤️","👍","🐱","🍔","⚽","🚗","👑","♨️","🏠","⭐"};
+              static final String[] CAT = {
+                  "😀 😃 😄 😁 😆 😅 😂 🤣 😊 😇 🙂 🙃 😉 😌 😍 🥰 😘 😗 😙 😚 😋 😛 😜 🤪 😝 🤑 🤗 🤭 🤫 🤔 🤐 😐 😑 😶 😏 😒 🙄 😬 😮 😯 😲 😳 🥺 😢 😭 😤 😠 😡 🤬 😱 😨 😰 😥 😓 🥱 😴 🤤 😷 🤒 🤕 🤢 🥵 🥶 😎 🤓 🥳 🤩",
+                  "❤️ 🧡 💛 💚 💙 💜 🖤 🤍 🤎 💔 ❣️ 💕 💞 💓 💗 💖 💘 💝 ✨ ⭐ 🌟 💫 🔥 💥 💯 ✅ ❌ ❗ ❓ ⚡ 💢 💤 🎉 🎊 🏆 🥇 🥈 🥉 👑 💎 💰 🔔",
+                  "👍 👎 👌 ✌️ 🤞 🤟 🤘 🤙 👈 👉 👆 👇 ☝️ ✋ 🤚 🖐️ 🖖 👋 🤝 🙏 💪 👏 🙌 👐 🤲 ✍️ 💅 👀 👅 👄 🧠 🙈 🙉 🙊",
+                  "🐶 🐱 🐭 🐹 🐰 🦊 🐻 🐼 🐨 🐯 🦁 🐮 🐷 🐸 🐵 🐔 🐧 🐦 🦅 🦉 🐺 🐴 🦄 🐝 🦋 🐢 🐍 🐙 🐬 🐳 🦈 🐘 🐪 🌴 🌵 🌸 🌹 🌻 🍀 🌙 ☀️ ☁️ 🌈",
+                  "🍎 🍊 🍋 🍌 🍉 🍇 🍓 🍒 🍑 🥭 🍍 🥥 🍅 🥕 🌽 🍞 🧀 🍗 🍖 🍔 🍟 🍕 🌭 🌮 🍣 🍜 🍩 🍪 🎂 🍰 🍫 🍬 ☕ 🍵 🥤 🍺",
+                  "⚽ 🏀 🏈 ⚾ 🎾 🏐 🏉 🎱 🏓 🥊 🎮 🕹️ 🎯 🎲 ♟️ 🎧 🎤 🎸 🎹 🥁 🎬 🎨 🏅 🎁 🎈",
+                  "🚗 🚕 🚙 🚌 🚎 🏎️ 🚓 🚑 🚒 🚐 🚚 🚛 🚜 🏍️ 🛵 🚲 🛴 🚨 🚔 🚍 🚘 🚖 🚡 🚠 🚟 🚃 🚋 🚞 🚝 🚄 🚅 🚈 🚂 🚆 🚇 🚊 🚉 ✈️ 🛫 🛬 🚀 🛸 🚁 ⛵ 🚤 🛥️ 🚢 ⚓ ⛽ 🚧 🚦 🚥 🛑",
+                  "👝 🧦 👘 👑 🎩 👒 👓 🕶️ 👔 👕 👖 🧣 🧤 🧥 👗 👙 👚 👛 👜 🎒 👞 👟 👠 👡 👢 💍 💄 🧢 🎓 🥽 🪄 🥋 🩱 🩳",
+                  "♨️ 🚫 ❌ 💢 ⛔ 🚷 🚯 🚳 🚱 📵 🔞 ☢️ ☣️ ⚠️ 🔰 ♻️ ✅ ✔️ ☑️ ❎ ➕ ➖ ➗ ✖️ ♾️ ‼️ ⁉️ ❓ ❔ ❕ ❗ 〰️ ©️ ®️ ™️ 🔝 🔙 🔚 🔛 🔜 🔴 🟠 🟡 🟢 🔵 🟣 ⚫ ⚪ 🔶 🔷 🔸 🔹 🔺 🔻 💠 🔘 ▶️ ⏸️ ⏹️ ⏩ ⏪ 🔀 🔁 ⬆️ ⬇️ ⬅️ ➡️ ↗️ ↘️ ↙️ ↖️ ↕️ ↔️ 🔄 ☮️ ☯️ ✝️ ☪️ ✡️ 🔱 ⚜️ ⭕ 🆗 🆒 🆕 🆓 🆘 🆚 ℹ️",
+                  "🏠 🏰 🕌 🕋 🌍 ⛺ 💡 📱 💻 ⌚ 📷 🔑 🔒 ⚔️ 🛡️ 💣 🔮 ⏰ 📌 📎 ✏️ 📦 💼 🔧 🔨 ⚙️ 🔫 🏹"};
+              static final String[] GROUPS = {
+                  "سيارة سيارات مركبة car cars vehicle|🚗 🚕 🚙 🚓 🚑 🚒 🚐 🚚 🚛 🚜 🏎️ 🚘 🚖",
+                  "باص حافلة bus|🚌 🚎 🚍",
+                  "قطار مترو train metro rail|🚆 🚄 🚅 🚈 🚂 🚇 🚊 🚉 🚝 🚞 🚟 🚃 🚋",
+                  "طائرة طيارة plane air|✈️ 🛫 🛬 🚁 🚀 🛸",
+                  "دراجة موتور bike motor|🏍️ 🛵 🚲 🛴",
+                  "سفينة قارب boat ship sea|⛵ 🚤 🛥️ 🚢 ⚓",
+                  "ملابس لبس ثياب clothes dress wear|👝 🧦 👘 👑 🎩 👒 👓 🕶️ 👔 👕 👖 🧣 🧤 🧥 👗 👙 👚 👛 👜 🎒 👞 👟 👠 👡 👢 🧢 🪄",
+                  "تاج ملك ملكة crown king queen|👑 🤴 👸",
+                  "قبعة طاقية hat cap|🎩 👒 🧢 🎓",
+                  "حذاء جزمة shoe|👞 👟 👠 👡 👢",
+                  "قلب حب love heart|❤️ 🧡 💛 💚 💙 💜 🖤 🤍 🤎 💔 💕 💞 💓 💗 💖 💘 💝",
+                  "وجه ابتسامة سعيد smile happy face|😀 😃 😄 😁 😆 😊 🙂 😍 🥰",
+                  "ضحك laugh lol|😂 🤣 😆 😹",
+                  "حزين بكاء sad cry|😢 😭 🥺 😞 😔",
+                  "غضب زعل angry|😠 😡 🤬 💢 👿",
+                  "نار حريق fire hot|🔥 ♨️ 💥 🌋",
+                  "اشارة علامة sign|♨️ 🚫 ❌ 💢 ⛔ ⚠️ ✅ ❗ ❓ ‼️ ⭕ 🔞 📵",
+                  "ممنوع توقف stop forbidden no|🚫 ⛔ 🚷 🚯 🚳 🚱 📵 🔞 ❌",
+                  "صح تمام check yes ok|✅ ✔️ ☑️ 🆗 👌",
+                  "يد ايد hand|👍 👎 👌 ✌️ 🤞 🤟 🤘 🤙 👋 🤝 🙏 💪 👏 🙌 👐 ✋",
+                  "دعاء صلاة pray|🙏 🤲 🕌 🕋 ☪️",
+                  "حيوان animal|🐶 🐱 🐭 🐹 🐰 🦊 🐻 🐼 🐨 🐯 🦁 🐮 🐷 🐸 🐵",
+                  "قط قطة cat|🐱 😺 🐈",
+                  "كلب dog|🐶 🐕 🐩",
+                  "طير عصفور bird|🐦 🐧 🦅 🦉 🐔",
+                  "ورد زهرة flower rose|🌸 🌹 🌻 🌷 🌺 💐",
+                  "شجرة نبات tree plant|🌴 🌵 🌳 🌲 🍀 🌿",
+                  "اكل طعام food|🍔 🍟 🍕 🌭 🌮 🍣 🍜 🍗 🍖",
+                  "فاكهة فواكه fruit|🍎 🍊 🍋 🍌 🍉 🍇 🍓 🍒 🍑 🥭 🍍 🥥",
+                  "حلويات حلى sweet dessert cake|🎂 🍰 🍩 🍪 🍫 🍬 🍦",
+                  "شرب مشروب drink coffee قهوة شاي tea|☕ 🍵 🥤 🍺 🧃",
+                  "برجر burger mcdonald ماكدونالدز|🍔 🍟 🥤",
+                  "كرة ball sport رياضة|⚽ 🏀 🏈 ⚾ 🎾 🏐 🏉",
+                  "العاب لعبة game|🎮 🕹️ 🎯 🎲 ♟️",
+                  "موسيقى اغنية music|🎧 🎤 🎸 🎹 🥁",
+                  "جائزة كأس كاس winner trophy|🏆 🥇 🥈 🥉 🏅 👑",
+                  "هدية عيد حفلة gift party|🎁 🎈 🎉 🎊",
+                  "مال فلوس ذهب money gold|💰 💎 💵 💴",
+                  "سلاح حرب war weapon sword|⚔️ 🛡️ 💣 🔫 🏹",
+                  "وقت ساعة time clock|⏰ ⌚ ⏳",
+                  "قمر شمس نجمة sun moon star|☀️ 🌙 ⭐ 🌟 ✨ 💫 ☁️ 🌈",
+                  "بيت مسجد house mosque|🏠 🏰 🕌 🕋 ⛺",
+                  "جوال هاتف phone|📱 💻 ⌚ 📷",
+                  "عين نظر eye|👀",
+                  "سهم arrow|⬆️ ⬇️ ⬅️ ➡️ ↗️ ↘️ ↙️ ↖️ ↕️ ↔️ 🔄",
+                  "دائرة لون color circle|🔴 🟠 🟡 🟢 🔵 🟣 ⚫ ⚪",
+                  "كلاش clash coc قرية|🏰 ⚔️ 🛡️ 👑 💎 🔥 🏆 💣"};
+              static final String[][] AR = {{"1","2","3","4","5","6","7","8","9","0"},
+                  {"ض","ص","ث","ق","ف","غ","ع","ه","خ","ح","ج"},
+                  {"ش","س","ي","ب","ل","ا","ت","ن","م","ك","ط"},
+                  {"ئ","ء","ؤ","ر","ى","ة","و","ز","ظ","د","ذ"}};
+              static final String[][] EN = {{"1","2","3","4","5","6","7","8","9","0"},
+                  {"q","w","e","r","t","y","u","i","o","p"},
+                  {"a","s","d","f","g","h","j","k","l"},
+                  {"z","x","c","v","b","n","m"}};
+              static final Map<String, String[]> ALT = new HashMap<>();
+              static {
+                  for (int i = 0; i <= 9; i++) ALT.put("" + i, new String[]{String.valueOf((char) (0x0660 + i))});
+                  ALT.put("ا", new String[]{"آ", "أ", "إ", "ٱ"});
+                  ALT.put("ى", new String[]{"ئ", "ۍ", "ێ", "ﮱ", "ې"});
+                  ALT.put("ي", new String[]{"ی", "ې", "ۍ", "ێ"});
+                  ALT.put("و", new String[]{"ؤ", "ۆ", "ۇ", "ۏ"});
+                  ALT.put("ه", new String[]{"ة", "ہ", "ھ", "ۂ"});
+                  ALT.put("ة", new String[]{"ه", "ۃ"});
+                  ALT.put("ك", new String[]{"ک", "گ", "ڪ", "ڭ"});
+                  ALT.put("ب", new String[]{"پ", "ٻ"});
+                  ALT.put("ج", new String[]{"چ", "ڃ"});
+                  ALT.put("ف", new String[]{"ڤ", "ڨ"});
+                  ALT.put("ق", new String[]{"ڧ", "ڨ"});
+                  ALT.put("ز", new String[]{"ژ"});
+                  ALT.put("ل", new String[]{"لا", "لأ", "لإ", "لآ"});
+                  ALT.put("ء", new String[]{"\u064B", "\u064C", "\u064D", "\u064E", "\u064F", "\u0650", "\u0651", "\u0652"});
+                  ALT.put("a", new String[]{"à", "á", "â", "ä", "ã", "å", "æ"});
+                  ALT.put("e", new String[]{"è", "é", "ê", "ë"});
+                  ALT.put("i", new String[]{"ì", "í", "î", "ï"});
+                  ALT.put("o", new String[]{"ò", "ó", "ô", "ö", "õ", "ø"});
+                  ALT.put("u", new String[]{"ù", "ú", "û", "ü"});
+                  ALT.put("c", new String[]{"ç"});
+                  ALT.put("n", new String[]{"ñ"});
+                  ALT.put("s", new String[]{"ß"});
+                  ALT.put("y", new String[]{"ý", "ÿ"});
+                  ALT.put(".", new String[]{"،", "؟", "!", ":", "؛", "\"", "'", "-", "(", ")", "/", "@", "#"});
+                  ALT.put(",", new String[]{"،", "؛", "؟"});
+                  ALT.put("،", new String[]{",", "؛", "؟"});
+              }
+              static final Pattern TAG = Pattern.compile("<c([0-9a-fA-F]{6})>|</c>");
+              static final Pattern OPENTAG = Pattern.compile("<c[0-9a-fA-F]{6}>");
+
+              boolean ar = true, shift = false, land = false, glass = true, searching = false;
+              int mode = 0, cat = 0, kh, mg;
+              String query = "";
+              FrameLayout root;
+              LinearLayout kb, resBox;
+              TextView preview;
+              AudioManager am;
+              ClipboardManager cm;
+              ClipboardManager.OnPrimaryClipChangedListener clipListener;
+              SharedPreferences sp;
+              Handler h = new Handler(Looper.getMainLooper());
+              View ov;
+              List<TextView> altCells = new ArrayList<>();
+              String[] altVals = new String[0];
+              int altCw, altSel = -1;
+              final Runnable previewTask = this::updatePreview;
+
+              @Override public void onCreate() {
+                  super.onCreate();
+                  am = (AudioManager) getSystemService(AUDIO_SERVICE);
+                  sp = getSharedPreferences("p", 0);
+                  glass = sp.getBoolean("glass", true);
+                  try {
+                      cm = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+                      clipListener = this::readClip;
+                      cm.addPrimaryClipChangedListener(clipListener);
+                  } catch (Throwable t) { cm = null; }
+              }
+
+              @Override public void onDestroy() {
+                  try { if (cm != null && clipListener != null) cm.removePrimaryClipChangedListener(clipListener); } catch (Throwable t) { }
+                  super.onDestroy();
+              }
+
+              @Override public boolean onEvaluateFullscreenMode() { return false; }
+
+              @Override public View onCreateInputView() {
+                  root = new FrameLayout(this);
+                  root.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
+                  kb = new LinearLayout(this);
+                  kb.setOrientation(LinearLayout.VERTICAL);
+                  root.addView(kb, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+                  applyGlass();
+                  draw();
+                  return root;
+              }
+
+              @Override public void onConfigurationChanged(Configuration c) {
+                  super.onConfigurationChanged(c);
+                  if (root != null) draw();
+              }
+
+              @Override public void onUpdateSelection(int a, int b, int c, int d, int e, int f) {
+                  super.onUpdateSelection(a, b, c, d, e, f);
+                  refresh();
+              }
+
+              @Override public void onStartInputView(EditorInfo info, boolean restarting) {
+                  super.onStartInputView(info, restarting);
+                  applyGlass();
+                  readClip();
+                  if (root != null && (mode != 0 || searching)) { mode = 0; searching = false; query = ""; draw(); }
+                  updatePreview();
+                  if (restarting || info == null) return;
+                  int cls = info.inputType & InputType.TYPE_MASK_CLASS;
+                  int var = info.inputType & InputType.TYPE_MASK_VARIATION;
+                  if (cls != InputType.TYPE_CLASS_TEXT) return;
+                  if (var == InputType.TYPE_TEXT_VARIATION_PASSWORD
+                      || var == InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD
+                      || var == InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD
+                      || var == InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS) return;
+                  InputConnection ic = getCurrentInputConnection();
+                  if (ic == null) return;
+                  CharSequence b = ic.getTextBeforeCursor(1, 0), a = ic.getTextAfterCursor(1, 0);
+                  if ((b == null || b.length() == 0) && (a == null || a.length() == 0))
+                      insertTag(sp.getString("c", "ff0000"));
+              }
+
+              // ---------- glass (translucent) ----------
+              int keyc() { return glass ? 0xB03A3A42 : 0xFF3A3A42; }
+              int spc() { return glass ? 0xA026262C : 0xFF26262C; }
+
+              void applyGlass() {
+                  if (root != null) root.setBackgroundColor(glass ? 0x8C101014 : 0xFF1B1B1F);
+                  try {
+                      Window w = getWindow().getWindow();
+                      if (w != null && Build.VERSION.SDK_INT >= 31) w.setBackgroundBlurRadius(glass ? 50 : 0);
+                  } catch (Throwable t) { }
+              }
+
+              void toggleGlass() {
+                  glass = !glass;
+                  sp.edit().putBoolean("glass", glass).apply();
+                  applyGlass();
+                  draw();
+              }
+
+              // ---------- text actions ----------
+              void insertTag(String hex) {
+                  InputConnection ic = getCurrentInputConnection();
+                  if (ic == null) return;
+                  ic.beginBatchEdit();
+                  ic.commitText("<c" + hex + ">", 1);
+                  ic.commitText("</c>", 0);
+                  ic.endBatchEdit();
+              }
+
+              // If the cursor is already inside a color tag, swap its color; otherwise insert a new pair
+              void applyColor(String hex) {
+                  InputConnection ic = getCurrentInputConnection();
+                  if (ic == null) return;
+                  CharSequence bc = ic.getTextBeforeCursor(500, 0);
+                  String before = bc == null ? "" : bc.toString();
+                  Matcher m = OPENTAG.matcher(before);
+                  int ts = -1;
+                  while (m.find()) ts = m.start();
+                  if (ts >= 0) {
+                      String seg = before.substring(ts);
+                      if (!seg.contains("</c>")) {
+                          String content = seg.substring(9);
+                          ic.beginBatchEdit();
+                          ic.deleteSurroundingText(seg.length(), 0);
+                          ic.commitText("<c" + hex + ">" + content, 1);
+                          ic.endBatchEdit();
+                          return;
+                      }
+                  }
+                  insertTag(hex);
+              }
+
+              void pick(String hex) {
+                  sp.edit().putString("c", hex).apply();
+                  applyColor(hex);
+                  if (mode == 1) { mode = 0; draw(); }
+              }
+
+              void skipClose() {
+                  InputConnection ic = getCurrentInputConnection();
+                  if (ic == null) return;
+                  CharSequence a = ic.getTextAfterCursor(4, 0);
+                  if (a != null && a.toString().equals("</c>")) {
+                      ExtractedText et = ic.getExtractedText(new ExtractedTextRequest(), 0);
+                      if (et != null) { int p = et.selectionStart + 4; ic.setSelection(p, p); }
+                  }
+              }
+
+              void typeReal(String s) {
+                  InputConnection ic = getCurrentInputConnection();
+                  if (ic != null) ic.commitText(s, 1);
+              }
+
+              void type(String s) {
+                  if (searching) { query += s; updateResults(); refresh(); return; }
+                  typeReal(s);
+              }
+
+              void del() {
+                  if (searching) {
+                      if (!query.isEmpty()) query = query.substring(0, query.length() - 1);
+                      updateResults(); refresh();
+                      return;
+                  }
+                  sendDownUpKeyEvents(KeyEvent.KEYCODE_DEL);
+              }
+
+              void replaceLast(String base, String alt) {
+                  if (searching) {
+                      if (query.endsWith(base)) query = query.substring(0, query.length() - base.length());
+                  } else {
+                      InputConnection ic = getCurrentInputConnection();
+                      if (ic != null) ic.deleteSurroundingText(base.length(), 0);
+                  }
+                  type(alt);
+              }
+
+              // ---------- preview ----------
+              void add(SpannableStringBuilder sb, String t, int col) {
+                  int st = sb.length();
+                  sb.append(t);
+                  sb.setSpan(new ForegroundColorSpan(col), st, sb.length(), 0);
+                  int lum = (Color.red(col) * 299 + Color.green(col) * 587 + Color.blue(col) * 114) / 1000;
+                  if (lum < 70) sb.setSpan(new BackgroundColorSpan(0xFFBBBBBB), st, sb.length(), 0);
+              }
+
+              void updatePreview() {
+                  if (preview == null) return;
+                  if (searching) { preview.setText("🔍 " + query + "|"); return; }
+                  InputConnection ic = getCurrentInputConnection();
+                  if (ic == null) return;
+                  CharSequence b = ic.getTextBeforeCursor(80, 0), a = ic.getTextAfterCursor(80, 0);
+                  String s = (b == null ? "" : b.toString()) + "|" + (a == null ? "" : a.toString());
+                  SpannableStringBuilder sb = new SpannableStringBuilder();
+                  Matcher m = TAG.matcher(s);
+                  int last = 0, col = Color.WHITE;
+                  while (m.find()) {
+                      add(sb, s.substring(last, m.start()), col);
+                      add(sb, m.group(), 0xFF777777);
+                      col = m.group(1) != null ? Color.parseColor("#" + m.group(1)) : Color.WHITE;
+                      last = m.end();
+                  }
+                  add(sb, s.substring(last), col);
+                  preview.setText(sb);
+              }
+
+              // one debounced preview refresh instead of one per key
+              void refresh() {
+                  h.removeCallbacks(previewTask);
+                  h.postDelayed(previewTask, 60);
+              }
+
+              // ---------- clipboard history ----------
+              void readClip() {
+                  try {
+                      if (cm == null) return;
+                      ClipData d = cm.getPrimaryClip();
+                      if (d == null || d.getItemCount() == 0) return;
+                      if (d.getDescription() != null && d.getDescription().getExtras() != null
+                          && d.getDescription().getExtras().getBoolean("android.content.extra.IS_SENSITIVE", false)) return;
+                      CharSequence c = d.getItemAt(0).coerceToText(this);
+                      if (c != null) addClip(c.toString(), false);
+                  } catch (Throwable t) { }
+              }
+
+              List<String[]> loadClips() {
+                  List<String[]> l = new ArrayList<>();
+                  try {
+                      JSONArray a = new JSONArray(sp.getString("clip", "[]"));
+                      for (int i = 0; i < a.length(); i++) {
+                          JSONObject o = a.getJSONObject(i);
+                          l.add(new String[]{o.getString("t"), o.optBoolean("p") ? "1" : "0"});
+                      }
+                  } catch (Exception e) { }
+                  return l;
+              }
+
+              void saveClips(List<String[]> l) {
+                  try {
+                      JSONArray a = new JSONArray();
+                      for (String[] s : l) {
+                          JSONObject o = new JSONObject();
+                          o.put("t", s[0]); o.put("p", "1".equals(s[1]));
+                          a.put(o);
+                      }
+                      sp.edit().putString("clip", a.toString()).apply();
+                  } catch (Exception e) { }
+              }
+
+              void addClip(String t, boolean pin) {
+                  if (t == null) return;
+                  t = t.trim();
+                  if (t.isEmpty() || t.length() > 1000) return;
+                  List<String[]> old = loadClips();
+                  List<String[]> l = new ArrayList<>();
+                  boolean p = pin;
+                  for (String[] s : old) {
+                      if (s[0].equals(t)) p = p || "1".equals(s[1]);
+                      else l.add(s);
+                  }
+                  l.add(0, new String[]{t, p ? "1" : "0"});
+                  int unp = 0;
+                  for (String[] s : l) if ("0".equals(s[1])) unp++;
+                  for (int i = l.size() - 1; i >= 0 && unp > 30; i--)
+                      if ("0".equals(l.get(i)[1])) { l.remove(i); unp--; }
+                  saveClips(l);
+                  if (mode == 3 && root != null) draw();
+              }
+
+              void saveField() {
+                  InputConnection ic = getCurrentInputConnection();
+                  if (ic == null) return;
+                  CharSequence b = ic.getTextBeforeCursor(1500, 0), a = ic.getTextAfterCursor(1500, 0);
+                  String t = (b == null ? "" : b.toString()) + (a == null ? "" : a.toString());
+                  if (t.trim().isEmpty()) return;
+                  addClip(t, true);
+                  Toast.makeText(this, ar ? "تم الحفظ 📌" : "Saved 📌", Toast.LENGTH_SHORT).show();
+              }
+
+              void clearClips() {
+                  List<String[]> l = new ArrayList<>();
+                  for (String[] s : loadClips()) if ("1".equals(s[1])) l.add(s);
+                  saveClips(l);
+                  draw();
+              }
+
+              void togglePin(String t) {
+                  List<String[]> l = loadClips();
+                  for (String[] s : l) if (s[0].equals(t)) s[1] = "1".equals(s[1]) ? "0" : "1";
+                  saveClips(l);
+                  draw();
+              }
+
+              void delClip(String t) {
+                  List<String[]> l = new ArrayList<>();
+                  for (String[] s : loadClips()) if (!s[0].equals(t)) l.add(s);
+                  saveClips(l);
+                  draw();
+              }
+
+              // ---------- favorite emojis ----------
+              String[] favs() {
+                  String f = sp.getString("fav", "");
+                  return f.isEmpty() ? new String[0] : f.split(" ");
+              }
+
+              void toggleFav(String e, boolean remove) {
+                  List<String> l = new ArrayList<>(Arrays.asList(favs()));
+                  if (remove) l.remove(e); else if (!l.contains(e)) l.add(e);
+                  StringBuilder sb = new StringBuilder();
+                  for (String x : l) { if (sb.length() > 0) sb.append(' '); sb.append(x); }
+                  sp.edit().putString("fav", sb.toString()).apply();
+                  Toast.makeText(this, remove ? "تم الحذف" : "أُضيف إلى ⭐", Toast.LENGTH_SHORT).show();
+              }
+
+              // ---------- emoji search ----------
+              String norm(String s) {
+                  s = s.toLowerCase(Locale.ROOT);
+                  StringBuilder b = new StringBuilder();
+                  for (int i = 0; i < s.length(); i++) {
+                      char c = s.charAt(i);
+                      if ((c >= 0x064B && c <= 0x0652) || c == 0x0640) continue;
+                      if (c == 'أ' || c == 'إ' || c == 'آ' || c == 'ٱ') c = 'ا';
+                      else if (c == 'ى' || c == 'ئ') c = 'ي';
+                      else if (c == 'ة') c = 'ه';
+                      else if (c == 'ؤ') c = 'و';
+                      b.append(c);
+                  }
+                  return b.toString();
+              }
+
+              List<String> search(String q) {
+                  List<String> out = new ArrayList<>();
+                  String nq = norm(q.trim());
+                  if (nq.isEmpty()) return out;
+                  Set<String> seen = new LinkedHashSet<>();
+                  for (String g : GROUPS) {
+                      int p = g.indexOf('|');
+                      boolean hit = false;
+                      for (String k : norm(g.substring(0, p)).split(" "))
+                          if (!k.isEmpty() && k.contains(nq)) { hit = true; break; }
+                      if (hit) for (String e : g.substring(p + 1).split(" ")) if (!e.isEmpty()) seen.add(e);
+                  }
+                  out.addAll(seen);
+                  return out;
+              }
+
+              void updateResults() {
+                  if (resBox == null) return;
+                  resBox.removeAllViews();
+                  List<String> r = search(query);
+                  if (r.isEmpty()) {
+                      TextView t = new TextView(this);
+                      t.setText(query.isEmpty() ? (ar ? "اكتب: سيارة، قلب، ملابس، نار..." : "type: car, heart, clothes, fire...") : (ar ? "لا نتائج" : "no results"));
+                      t.setTextColor(0xFF9999A5); t.setTextSize(14); t.setGravity(Gravity.CENTER_VERTICAL);
+                      t.setPadding(dp(10), 0, dp(10), 0);
+                      t.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, kh + 2 * mg));
+                      resBox.addView(t);
+                      return;
+                  }
+                  for (final String e : r) {
+                      TextView c = new TextView(this);
+                      c.setText(e); c.setGravity(Gravity.CENTER);
+                      c.setTextSize(land ? 18 : 24);
+                      c.setLayoutParams(new LinearLayout.LayoutParams(dp(44), kh + 2 * mg));
+                      c.setOnClickListener(v -> { feedback(v); typeReal(e); });
+                      resBox.addView(c);
+                  }
+              }
+
+              // ---------- helpers ----------
+              int dp(int v) { return (int) (v * getResources().getDisplayMetrics().density + 0.5f); }
+
+              GradientDrawable rect(int c, int r) {
+                  GradientDrawable g = new GradientDrawable();
+                  g.setColor(c); g.setCornerRadius(dp(r));
+                  return g;
+              }
+
+              // the gap between keys is part of the key (inset), so every touch hits a key
+              Drawable bgd(int c) {
+                  int l = Color.argb(Color.alpha(c), Math.min(255, Color.red(c) + 50), Math.min(255, Color.green(c) + 50), Math.min(255, Color.blue(c) + 50));
+                  StateListDrawable s = new StateListDrawable();
+                  s.addState(new int[]{android.R.attr.state_pressed}, rect(l, 7));
+                  s.addState(new int[]{}, rect(c, 7));
+                  return new InsetDrawable(s, mg);
+              }
+
+              void feedback(View v) {
+                  if (am != null) am.playSoundEffect(AudioManager.FX_KEYPRESS_STANDARD);
+                  v.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
+              }
+
+              String shade(String hex, float t) {
+                  int c = Color.parseColor("#" + hex);
+                  int[] x = {Color.red(c), Color.green(c), Color.blue(c)};
+                  for (int i = 0; i < 3; i++)
+                      x[i] = t > 0 ? Math.round(x[i] + (255 - x[i]) * t) : Math.round(x[i] * (1 + t));
+                  return String.format(Locale.US, "%02x%02x%02x", x[0], x[1], x[2]);
+              }
+
+              String[] upper(String[] a) {
+                  String[] o = new String[a.length];
+                  for (int i = 0; i < a.length; i++) o[i] = a[i].toUpperCase();
+                  return o;
+              }
+
+              boolean isMark(String a) { return a.length() == 1 && a.charAt(0) >= 0x064B && a.charAt(0) <= 0x0652; }
+
+              // ---------- popups ----------
+              void place(View key, View v, int w, int hh) {
+                  int[] k = new int[2], r = new int[2];
+                  key.getLocationInWindow(k);
+                  root.getLocationInWindow(r);
+                  int x = k[0] - r[0] + key.getWidth() / 2 - w / 2;
+                  x = Math.max(0, Math.min(x, root.getWidth() - w));
+                  int y = Math.max(0, k[1] - r[1] - hh);
+                  FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(w, hh, Gravity.TOP | Gravity.LEFT);
+                  lp.leftMargin = x; lp.topMargin = y;
+                  root.addView(v, lp);
+                  ov = v;
+              }
+
+              void hideOverlay() {
+                  if (ov != null && root != null) root.removeView(ov);
+                  ov = null;
+                  altCells.clear();
+              }
+
+              void showBubble(View key, String t) {
+                  hideOverlay();
+                  TextView b = new TextView(this);
+                  b.setText(t); b.setGravity(Gravity.CENTER); b.setTextColor(Color.WHITE);
+                  b.setTextSize(land ? 20 : 26);
+                  b.setBackground(rect(0xFF4A4A56, 10));
+                  place(key, b, Math.max(dp(46), key.getWidth()), kh + dp(10));
+              }
+
+              void showAlts(View key, String[] alts) {
+                  hideOverlay();
+                  altVals = alts; altSel = -1;
+                  altCw = dp(land ? 36 : 42);
+                  int ch = dp(land ? 36 : 46);
+                  LinearLayout l = new LinearLayout(this);
+                  l.setOrientation(LinearLayout.HORIZONTAL);
+                  l.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
+                  l.setBackground(rect(0xFF55555F, 10));
+                  l.setPadding(dp(3), dp(3), dp(3), dp(3));
+                  for (String a : alts) {
+                      TextView c = new TextView(this);
+                      c.setText(isMark(a) ? "ـ" + a : a);
+                      c.setGravity(Gravity.CENTER); c.setTextColor(Color.WHITE);
+                      c.setTextSize(land ? 16 : 21);
+                      c.setLayoutParams(new LinearLayout.LayoutParams(altCw, ch));
+                      l.addView(c); altCells.add(c);
+                  }
+                  place(key, l, alts.length * altCw + dp(6), ch + dp(6));
+              }
+
+              void selectAlt(float rx) {
+                  if (ov == null || altCells.isEmpty()) return;
+                  int[] l = new int[2];
+                  ov.getLocationOnScreen(l);
+                  int i = (int) Math.floor((rx - l[0] - dp(3)) / (float) altCw);
+                  if (i < 0 || i >= altCells.size()) i = -1;
+                  if (i == altSel) return;
+                  altSel = i;
+                  for (int j = 0; j < altCells.size(); j++)
+                      altCells.get(j).setBackground(j == i ? rect(ACC, 8) : null);
+              }
+
+              // ---------- keys ----------
+              // The character is typed the moment the finger touches (fast). Holding longer opens the
+              // alternatives popup; choosing one replaces the character that was just typed.
+              TextView key(final String label, float w, int bg, final boolean rep, final String[] alts, final boolean bub, final Runnable r) {
+                  final TextView b = new TextView(this);
+                  b.setText(label); b.setGravity(Gravity.CENTER);
+                  b.setTextSize(land ? 15 : 18);
+                  b.setTextColor(Color.WHITE);
+                  b.setIncludeFontPadding(false);
+                  b.setBackground(bgd(bg));
+                  b.setLayoutParams(new LinearLayout.LayoutParams(0, kh + 2 * mg, w));
+                  final Runnable[] loop = new Runnable[1], lng = new Runnable[1];
+                  final boolean[] shown = new boolean[1];
+                  loop[0] = () -> { r.run(); refresh(); h.postDelayed(loop[0], 45); };
+                  lng[0] = () -> { shown[0] = true; showAlts(b, alts); };
+                  b.setOnTouchListener((v, e) -> {
+                      switch (e.getActionMasked()) {
+                          case MotionEvent.ACTION_DOWN:
+                              v.setPressed(true); feedback(v); shown[0] = false;
+                              if (bub) showBubble(v, label);
+                              r.run(); refresh();
+                              if (rep) h.postDelayed(loop[0], 420);
+                              if (alts != null) h.postDelayed(lng[0], 420);
+                              break;
+                          case MotionEvent.ACTION_MOVE:
+                              if (shown[0]) selectAlt(e.getRawX());
+                              break;
+                          case MotionEvent.ACTION_UP:
+                              v.setPressed(false);
+                              h.removeCallbacks(loop[0]); h.removeCallbacks(lng[0]);
+                              hideOverlay();
+                              if (shown[0] && altSel >= 0 && altSel < altVals.length) replaceLast(label, altVals[altSel]);
+                              if (bub && shift && !ar) { shift = false; draw(); }
+                              break;
+                          case MotionEvent.ACTION_CANCEL:
+                              v.setPressed(false);
+                              h.removeCallbacks(loop[0]); h.removeCallbacks(lng[0]);
+                              hideOverlay();
+                              break;
+                      }
+                      return true;
+                  });
+                  return b;
+              }
+
+              TextView fixedW(TextView t, int wdp) {
+                  t.setLayoutParams(new LinearLayout.LayoutParams(dp(wdp), kh + 2 * mg));
+                  return t;
+              }
+
+              // tap-only button (used inside scrolling areas, so dragging still scrolls)
+              TextView tab(String label, boolean active, final Runnable r) {
+                  TextView b = new TextView(this);
+                  b.setText(label); b.setGravity(Gravity.CENTER);
+                  b.setTextSize(land ? 16 : 20); b.setTextColor(Color.WHITE);
+                  b.setBackground(new InsetDrawable(rect(active ? ACT : spc(), 7), mg));
+                  b.setLayoutParams(new LinearLayout.LayoutParams(dp(44), kh + 2 * mg));
+                  b.setOnClickListener(v -> { feedback(v); r.run(); });
+                  return b;
+              }
+
+              LinearLayout row() {
+                  LinearLayout l = new LinearLayout(this);
+                  l.setOrientation(LinearLayout.HORIZONTAL);
+                  l.setGravity(Gravity.CENTER);
+                  l.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
+                  return l;
+              }
+
+              TextView swatch(final String hex) {
+                  return key("", 1f, Color.parseColor("#" + hex), false, null, false, () -> pick(hex));
+              }
+
+              // ---------- layout ----------
+              void draw() {
+                  land = getResources().getConfiguration().orientation == Configuration.ORIENTATION_LANDSCAPE;
+                  kh = dp(land ? 28 : 40);
+                  mg = dp(2);
+                  hideOverlay();
+                  kb.removeAllViews();
+                  resBox = null;
+                  kb.setPadding(dp(2), dp(3), dp(2), dp(land ? 3 : 8));
+
+                  preview = new TextView(this);
+                  preview.setTextSize(land ? 14 : 16);
+                  preview.setSingleLine(true);
+                  preview.setGravity(Gravity.CENTER_VERTICAL);
+                  preview.setTextDirection(View.TEXT_DIRECTION_ANY_RTL);
+                  preview.setPadding(dp(10), 0, dp(10), 0);
+                  preview.setBackground(new InsetDrawable(rect(glass ? 0xB0101014 : 0xFF101014, 7), mg));
+                  preview.setLayoutParams(new LinearLayout.LayoutParams(0, kh + 2 * mg, 1f));
+                  LinearLayout pr = row();
+                  pr.addView(preview);
+                  if (searching) {
+                      pr.addView(fixedW(key("✕", 1f, spc(), false, null, false, () -> { searching = false; query = ""; mode = 2; draw(); }), 44));
+                  } else {
+                      pr.addView(fixedW(key("📋", 1f, spc(), false, null, false, () -> { mode = (mode == 3) ? 0 : 3; draw(); }), 44));
+                      pr.addView(fixedW(key("◐", 1f, spc(), false, null, false, this::toggleGlass), 40));
+                  }
+                  kb.addView(pr);
+
+                  if (searching) {
+                      HorizontalScrollView hs = new HorizontalScrollView(this);
+                      hs.setHorizontalScrollBarEnabled(false);
+                      hs.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, kh + 2 * mg));
+                      resBox = new LinearLayout(this);
+                      resBox.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
+                      hs.addView(resBox);
+                      kb.addView(hs);
+                      buildKeys();
+                      updateResults();
+                      updatePreview();
+                      return;
+                  }
+
+                  if (mode != 1) {
+                      LinearLayout cr = row();
+                      for (String hex : COLORS) cr.addView(swatch(hex));
+                      cr.addView(key("▼", 1f, spc(), false, null, false, () -> { mode = 1; draw(); }));
+                      kb.addView(cr);
+                  }
+
+                  if (mode == 1) buildPalette();
+                  else if (mode == 2) buildEmoji();
+                  else if (mode == 3) buildClip();
+                  else buildKeys();
+                  updatePreview();
+              }
+
+              void buildKeys() {
+                  String[][] L = ar ? AR : EN;
+                  for (int i = 0; i < L.length; i++) {
+                      LinearLayout r = row();
+                      if (i == 3) r.addView(key(shift ? "⬆" : "⇧", 1.5f, spc(), false, null, false, () -> { shift = !shift; draw(); }));
+                      for (String c : L[i]) {
+                          final String out = (!ar && shift) ? c.toUpperCase() : c;
+                          String[] a = ALT.get(c);
+                          if (a != null && !ar && shift) a = upper(a);
+                          r.addView(key(out, 1f, keyc(), false, a, true, () -> type(out)));
+                      }
+                      if (i == 3) r.addView(key("⌫", 1.5f, spc(), true, null, false, this::del));
+                      kb.addView(r);
+                  }
+                  LinearLayout f = row();
+                  final String comma = ar ? "،" : ",";
+                  f.addView(key(ar ? "EN" : "ع", 1.3f, spc(), false, null, false, () -> { ar = !ar; shift = false; draw(); }));
+                  f.addView(key("🙂", 1f, spc(), false, null, false, () -> { searching = false; query = ""; mode = 2; draw(); }));
+                  f.addView(key(comma, 1f, spc(), false, ALT.get(comma), false, () -> type(comma)));
+                  f.addView(key("→", 1f, spc(), false, null, false, this::skipClose));
+                  f.addView(key(ar ? "مسافة" : "space", 3.4f, keyc(), false, null, false, () -> type(" ")));
+                  f.addView(key(".", 1f, spc(), false, ALT.get("."), false, () -> type(".")));
+                  f.addView(key("↵", 1.3f, spc(), false, null, false, () -> {
+                      if (searching) { searching = false; query = ""; mode = 2; draw(); }
+                      else sendDownUpKeyEvents(KeyEvent.KEYCODE_ENTER);
+                  }));
+                  kb.addView(f);
+              }
+
+              // each column = one color: light -> normal -> dark -> darkest
+              void buildPalette() {
+                  float[] ts = {0.55f, 0f, -0.3f, -0.55f};
+                  for (float t : ts) {
+                      LinearLayout r = row();
+                      for (String hex : COLORS) r.addView(swatch(t == 0f ? hex : shade(hex, t)));
+                      kb.addView(r);
+                  }
+                  LinearLayout r = row();
+                  for (String hex : EXTRA) r.addView(swatch(hex));
+                  kb.addView(r);
+                  LinearLayout b = row();
+                  b.addView(key(ar ? "ابج" : "ABC", 2f, spc(), false, null, false, () -> { mode = 0; draw(); }));
+                  b.addView(key("▲", 1f, spc(), false, null, false, () -> { mode = 0; draw(); }));
+                  kb.addView(b);
+              }
+
+              void buildEmoji() {
+                  LinearLayout t = row();
+                  t.addView(key(ar ? "ابج" : "ABC", 1.6f, spc(), false, null, false, () -> { mode = 0; draw(); }));
+                  HorizontalScrollView hs = new HorizontalScrollView(this);
+                  hs.setHorizontalScrollBarEnabled(false);
+                  hs.setLayoutParams(new LinearLayout.LayoutParams(0, kh + 2 * mg, 6f));
+                  LinearLayout tl = new LinearLayout(this);
+                  tl.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
+                  for (int i = 0; i < TAB_ICON.length; i++) {
+                      final int ti = i;
+                      final int target = (i == TAB_ICON.length - 1) ? CAT.length : i - 1;
+                      tl.addView(tab(TAB_ICON[i], i > 0 && cat == target, () -> {
+                          if (ti == 0) { searching = true; query = ""; draw(); }
+                          else { cat = target; draw(); }
+                      }));
+                  }
+                  hs.addView(tl);
+                  t.addView(hs);
+                  t.addView(key("⌫", 1.4f, spc(), true, null, false, this::del));
+                  kb.addView(t);
+
+                  ScrollView sv = new ScrollView(this);
+                  sv.setVerticalScrollBarEnabled(false);
+                  sv.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 4 * (kh + 2 * mg)));
+                  LinearLayout col = new LinearLayout(this);
+                  
