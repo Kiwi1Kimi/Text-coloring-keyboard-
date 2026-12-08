@@ -10,6 +10,7 @@ jobs:
         with: { gradle-version: 8.7 }
       - name: Create project files
         run: |
+          echo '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' | base64 -d > ks.jks
           true
           cat > settings.gradle <<'EOF_FILE'
           pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
@@ -36,10 +37,18 @@ jobs:
                   applicationId 'com.kiwi.cockeyboard'
                   minSdk 24
                   targetSdk 34
-                  versionCode 2
-                  versionName "1.1"
+                  versionCode 3
+                  versionName "1.2"
               }
-              buildTypes { release { minifyEnabled false; signingConfig signingConfigs.debug } }
+              signingConfigs {
+                  rel {
+                      storeFile file('../ks.jks')
+                      storePassword 'kiwikey123'
+                      keyAlias 'key'
+                      keyPassword 'kiwikey123'
+                  }
+              }
+              buildTypes { release { minifyEnabled false; signingConfig signingConfigs.rel } }
               compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
           }
           EOF_FILE
@@ -94,14 +103,31 @@ jobs:
           import android.view.inputmethod.ExtractedText;
           import android.view.inputmethod.ExtractedTextRequest;
           import android.view.inputmethod.InputConnection;
-          import android.widget.Button;
+          import android.widget.FrameLayout;
           import android.widget.LinearLayout;
+          import android.widget.ScrollView;
           import android.widget.TextView;
+          import java.util.ArrayList;
+          import java.util.HashMap;
+          import java.util.List;
+          import java.util.Locale;
+          import java.util.Map;
           import java.util.regex.Matcher;
           import java.util.regex.Pattern;
 
           public class KbService extends InputMethodService {
+              static final int KEYC = 0xFF3A3A42, SPC = 0xFF26262C, ACC = 0xFFD62828, ACT = 0xFF55556A;
               static final String[] COLORS = {"ff0000","ff8c00","ffd700","00c800","00e5ff","3b82f6","b44cff","ff4da6","ffffff"};
+              static final String[] EXTRA = {"cccccc","888888","8b5a2b","c9a227","14b8a6","a3e635","7f1d1d","1e3a8a","f5deb3"};
+              static final String[] CAT_ICON = {"😀","❤️","👍","🐱","🍔","⚽","🚗"};
+              static final String[] CAT = {
+                  "😀 😃 😄 😁 😆 😅 😂 🤣 😊 😇 🙂 🙃 😉 😌 😍 🥰 😘 😗 😙 😚 😋 😛 😜 🤪 😝 🤑 🤗 🤭 🤫 🤔 🤐 😐 😑 😶 😏 😒 🙄 😬 😮 😯 😲 😳 🥺 😢 😭 😤 😠 😡 🤬 😱 😨 😰 😥 😓 🥱 😴 🤤 😷 🤒 🤕 🤢 🥵 🥶 😎 🤓 🥳 🤩",
+                  "❤️ 🧡 💛 💚 💙 💜 🖤 🤍 🤎 💔 ❣️ 💕 💞 💓 💗 💖 💘 💝 ✨ ⭐ 🌟 💫 🔥 💥 💯 ✅ ❌ ❗ ❓ ⚡ 💢 💤 🎉 🎊 🏆 🥇 🥈 🥉 👑 💎 💰 🔔",
+                  "👍 👎 👌 ✌️ 🤞 🤟 🤘 🤙 👈 👉 👆 👇 ☝️ ✋ 🤚 🖐️ 🖖 👋 🤝 🙏 💪 👏 🙌 👐 🤲 ✍️ 💅 👀 👅 👄 🧠 🙈 🙉 🙊",
+                  "🐶 🐱 🐭 🐹 🐰 🦊 🐻 🐼 🐨 🐯 🦁 🐮 🐷 🐸 🐵 🐔 🐧 🐦 🦅 🦉 🐺 🐴 🦄 🐝 🦋 🐢 🐍 🐙 🐬 🐳 🦈 🐘 🐪 🌴 🌵 🌸 🌹 🌻 🍀 🌙 ☀️ ☁️ 🌈",
+                  "🍎 🍊 🍋 🍌 🍉 🍇 🍓 🍒 🍑 🥭 🍍 🥥 🍅 🥕 🌽 🍞 🧀 🍗 🍖 🍔 🍟 🍕 🌭 🌮 🍣 🍜 🍩 🍪 🎂 🍰 🍫 🍬 ☕ 🍵 🥤 🍺",
+                  "⚽ 🏀 🏈 ⚾ 🎾 🏐 🏉 🎱 🏓 🥊 🎮 🕹️ 🎯 🎲 ♟️ 🎧 🎤 🎸 🎹 🥁 🎬 🎨 🏅 🎁 🎈",
+                  "🚗 🚕 🚙 🚌 🏎️ 🚓 🚑 🚒 ✈️ 🚀 🚁 ⛵ 🚢 🏠 🏰 🕌 🕋 🌍 ⛺ 💡 📱 💻 ⌚ 📷 🔑 🔒 ⚔️ 🛡️ 💣 🔮 ⏰ 📌 📎 ✏️"};
               static final String[][] AR = {{"1","2","3","4","5","6","7","8","9","0"},
                   {"ض","ص","ث","ق","ف","غ","ع","ه","خ","ح","ج"},
                   {"ش","س","ي","ب","ل","ا","ت","ن","م","ك","ط"},
@@ -110,15 +136,50 @@ jobs:
                   {"q","w","e","r","t","y","u","i","o","p"},
                   {"a","s","d","f","g","h","j","k","l"},
                   {"z","x","c","v","b","n","m"}};
+              static final Map<String, String[]> ALT = new HashMap<>();
+              static {
+                  for (int i = 0; i <= 9; i++) ALT.put("" + i, new String[]{String.valueOf((char) (0x0660 + i))});
+                  ALT.put("ا", new String[]{"آ", "أ", "إ", "ٱ"});
+                  ALT.put("ى", new String[]{"ئ", "ۍ", "ێ", "ﮱ", "ې"});
+                  ALT.put("ي", new String[]{"ی", "ې", "ۍ", "ێ"});
+                  ALT.put("و", new String[]{"ؤ", "ۆ", "ۇ", "ۏ"});
+                  ALT.put("ه", new String[]{"ة", "ہ", "ھ", "ۂ"});
+                  ALT.put("ة", new String[]{"ه", "ۃ"});
+                  ALT.put("ك", new String[]{"ک", "گ", "ڪ", "ڭ"});
+                  ALT.put("ب", new String[]{"پ", "ٻ"});
+                  ALT.put("ج", new String[]{"چ", "ڃ"});
+                  ALT.put("ف", new String[]{"ڤ", "ڨ"});
+                  ALT.put("ق", new String[]{"ڧ", "ڨ"});
+                  ALT.put("ز", new String[]{"ژ"});
+                  ALT.put("ل", new String[]{"لا", "لأ", "لإ", "لآ"});
+                  ALT.put("ء", new String[]{"\u064B", "\u064C", "\u064D", "\u064E", "\u064F", "\u0650", "\u0651", "\u0652"});
+                  ALT.put("a", new String[]{"à", "á", "â", "ä", "ã", "å", "æ"});
+                  ALT.put("e", new String[]{"è", "é", "ê", "ë"});
+                  ALT.put("i", new String[]{"ì", "í", "î", "ï"});
+                  ALT.put("o", new String[]{"ò", "ó", "ô", "ö", "õ", "ø"});
+                  ALT.put("u", new String[]{"ù", "ú", "û", "ü"});
+                  ALT.put("c", new String[]{"ç"});
+                  ALT.put("n", new String[]{"ñ"});
+                  ALT.put("s", new String[]{"ß"});
+                  ALT.put("y", new String[]{"ý", "ÿ"});
+                  ALT.put(".", new String[]{"،", "؟", "!", ":", "؛", "\"", "'", "-", "(", ")", "/", "@", "#"});
+                  ALT.put(",", new String[]{"،", "؛", "؟"});
+                  ALT.put("،", new String[]{",", "؛", "؟"});
+              }
               static final Pattern TAG = Pattern.compile("<c([0-9a-fA-F]{6})>|</c>");
 
               boolean ar = true, shift = false, land = false;
-              int kh, mg;
-              LinearLayout root;
+              int mode = 0, cat = 0, kh, mg;
+              FrameLayout root;
+              LinearLayout kb;
               TextView preview;
               AudioManager am;
               SharedPreferences sp;
               Handler h = new Handler(Looper.getMainLooper());
+              View ov;
+              List<TextView> altCells = new ArrayList<>();
+              String[] altVals = new String[0];
+              int altCw, altSel = -1;
 
               @Override public void onCreate() {
                   super.onCreate();
@@ -126,13 +187,15 @@ jobs:
                   sp = getSharedPreferences("p", 0);
               }
 
-              // No fullscreen extract bar in landscape: smaller keyboard, game stays visible
               @Override public boolean onEvaluateFullscreenMode() { return false; }
 
               @Override public View onCreateInputView() {
-                  root = new LinearLayout(this);
-                  root.setOrientation(LinearLayout.VERTICAL);
-                  root.setBackgroundColor(Color.parseColor("#1b1b1f"));
+                  root = new FrameLayout(this);
+                  root.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
+                  root.setBackgroundColor(0xFF1B1B1F);
+                  kb = new LinearLayout(this);
+                  kb.setOrientation(LinearLayout.VERTICAL);
+                  root.addView(kb, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
                   draw();
                   return root;
               }
@@ -149,6 +212,7 @@ jobs:
 
               @Override public void onStartInputView(EditorInfo info, boolean restarting) {
                   super.onStartInputView(info, restarting);
+                  if (root != null && mode != 0) { mode = 0; draw(); }
                   updatePreview();
                   if (restarting || info == null) return;
                   int cls = info.inputType & InputType.TYPE_MASK_CLASS;
@@ -165,13 +229,20 @@ jobs:
                       insertTag(sp.getString("c", "ff0000"));
               }
 
+              // ---------- text actions ----------
               void insertTag(String hex) {
                   InputConnection ic = getCurrentInputConnection();
                   if (ic == null) return;
                   ic.beginBatchEdit();
                   ic.commitText("<c" + hex + ">", 1);
-                  ic.commitText("</c>", 0); // cursor stays between > and <
+                  ic.commitText("</c>", 0);
                   ic.endBatchEdit();
+              }
+
+              void pick(String hex) {
+                  sp.edit().putString("c", hex).apply();
+                  insertTag(hex);
+                  if (mode == 1) { mode = 0; draw(); }
               }
 
               void skipClose() {
@@ -189,6 +260,15 @@ jobs:
                   if (ic != null) ic.commitText(s, 1);
               }
 
+              void del() { sendDownUpKeyEvents(KeyEvent.KEYCODE_DEL); }
+
+              void commitAlt(String s) {
+                  type(s);
+                  if (shift && !ar) { shift = false; draw(); }
+                  refresh();
+              }
+
+              // ---------- preview ----------
               void add(SpannableStringBuilder sb, String t, int col) {
                   int st = sb.length();
                   sb.append(t);
@@ -206,7 +286,7 @@ jobs:
                   int last = 0, col = Color.WHITE;
                   while (m.find()) {
                       add(sb, s.substring(last, m.start()), col);
-                      add(sb, m.group(), Color.parseColor("#777777"));
+                      add(sb, m.group(), 0xFF777777);
                       col = m.group(1) != null ? Color.parseColor("#" + m.group(1)) : Color.WHITE;
                       last = m.end();
                   }
@@ -216,19 +296,20 @@ jobs:
 
               void refresh() { h.postDelayed(this::updatePreview, 40); }
 
+              // ---------- helpers ----------
               int dp(int v) { return (int) (v * getResources().getDisplayMetrics().density + 0.5f); }
 
-              GradientDrawable rect(int c) {
+              GradientDrawable rect(int c, int r) {
                   GradientDrawable g = new GradientDrawable();
-                  g.setColor(c); g.setCornerRadius(dp(7));
+                  g.setColor(c); g.setCornerRadius(dp(r));
                   return g;
               }
 
               Drawable bgd(int c) {
                   int l = Color.rgb(Math.min(255, Color.red(c) + 50), Math.min(255, Color.green(c) + 50), Math.min(255, Color.blue(c) + 50));
                   StateListDrawable s = new StateListDrawable();
-                  s.addState(new int[]{android.R.attr.state_pressed}, rect(l));
-                  s.addState(new int[]{}, rect(c));
+                  s.addState(new int[]{android.R.attr.state_pressed}, rect(l, 7));
+                  s.addState(new int[]{}, rect(c, 7));
                   return s;
               }
 
@@ -237,30 +318,127 @@ jobs:
                   v.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
               }
 
-              Button key(String label, float w, int bg, boolean rep, final Runnable r) {
-                  final Button b = new Button(this);
-                  b.setText(label); b.setAllCaps(false);
+              String shade(String hex, float t) {
+                  int c = Color.parseColor("#" + hex);
+                  int[] x = {Color.red(c), Color.green(c), Color.blue(c)};
+                  for (int i = 0; i < 3; i++)
+                      x[i] = t > 0 ? Math.round(x[i] + (255 - x[i]) * t) : Math.round(x[i] * (1 + t));
+                  return String.format(Locale.US, "%02x%02x%02x", x[0], x[1], x[2]);
+              }
+
+              String[] upper(String[] a) {
+                  String[] o = new String[a.length];
+                  for (int i = 0; i < a.length; i++) o[i] = a[i].toUpperCase();
+                  return o;
+              }
+
+              boolean isMark(String a) { return a.length() == 1 && a.charAt(0) >= 0x064B && a.charAt(0) <= 0x0652; }
+
+              // ---------- popups (key bubble + long-press alternatives) ----------
+              void place(View key, View v, int w, int hh) {
+                  int[] k = new int[2], r = new int[2];
+                  key.getLocationInWindow(k);
+                  root.getLocationInWindow(r);
+                  int x = k[0] - r[0] + key.getWidth() / 2 - w / 2;
+                  x = Math.max(0, Math.min(x, root.getWidth() - w));
+                  int y = Math.max(0, k[1] - r[1] - hh - dp(4));
+                  FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(w, hh, Gravity.TOP | Gravity.LEFT);
+                  lp.leftMargin = x; lp.topMargin = y;
+                  root.addView(v, lp);
+                  ov = v;
+              }
+
+              void hideOverlay() {
+                  if (ov != null && root != null) root.removeView(ov);
+                  ov = null;
+                  altCells.clear();
+              }
+
+              void showBubble(View key, String t) {
+                  hideOverlay();
+                  TextView b = new TextView(this);
+                  b.setText(t); b.setGravity(Gravity.CENTER); b.setTextColor(Color.WHITE);
+                  b.setTextSize(land ? 20 : 26);
+                  b.setBackground(rect(0xFF4A4A56, 10));
+                  place(key, b, Math.max(dp(46), key.getWidth() + dp(10)), kh + dp(14));
+              }
+
+              void showAlts(View key, String[] alts) {
+                  hideOverlay();
+                  altVals = alts; altSel = -1;
+                  altCw = dp(land ? 36 : 42);
+                  int ch = dp(land ? 36 : 46);
+                  LinearLayout l = new LinearLayout(this);
+                  l.setOrientation(LinearLayout.HORIZONTAL);
+                  l.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
+                  l.setBackground(rect(0xFF55555F, 10));
+                  l.setPadding(dp(3), dp(3), dp(3), dp(3));
+                  for (String a : alts) {
+                      TextView c = new TextView(this);
+                      c.setText(isMark(a) ? "ـ" + a : a);
+                      c.setGravity(Gravity.CENTER); c.setTextColor(Color.WHITE);
+                      c.setTextSize(land ? 16 : 21);
+                      c.setLayoutParams(new LinearLayout.LayoutParams(altCw, ch));
+                      l.addView(c); altCells.add(c);
+                  }
+                  place(key, l, alts.length * altCw + dp(6), ch + dp(6));
+              }
+
+              void selectAlt(float rx) {
+                  if (ov == null || altCells.isEmpty()) return;
+                  int[] l = new int[2];
+                  ov.getLocationOnScreen(l);
+                  int i = (int) Math.floor((rx - l[0] - dp(3)) / (float) altCw);
+                  if (i < 0 || i >= altCells.size()) i = -1;
+                  if (i == altSel) return;
+                  altSel = i;
+                  for (int j = 0; j < altCells.size(); j++)
+                      altCells.get(j).setBackground(j == i ? rect(ACC, 8) : null);
+              }
+
+              // ---------- keys ----------
+              TextView key(final String label, float w, int bg, final boolean rep, final String[] alts, final boolean bub, final Runnable r) {
+                  final TextView b = new TextView(this);
+                  b.setText(label); b.setGravity(Gravity.CENTER);
                   b.setTextSize(land ? 15 : 18);
                   b.setTextColor(Color.WHITE);
-                  b.setPadding(0, 0, 0, 0);
-                  b.setMinWidth(0); b.setMinimumWidth(0); b.setMinHeight(0); b.setMinimumHeight(0);
                   b.setIncludeFontPadding(false);
-                  b.setStateListAnimator(null);
                   b.setBackground(bgd(bg));
                   LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, kh, w);
                   lp.setMargins(mg, mg, mg, mg);
                   b.setLayoutParams(lp);
-                  final Runnable[] loop = new Runnable[1];
+                  final Runnable[] loop = new Runnable[1], lng = new Runnable[1];
+                  final boolean[] shown = new boolean[1];
                   loop[0] = () -> { r.run(); refresh(); h.postDelayed(loop[0], 45); };
+                  lng[0] = () -> { shown[0] = true; showAlts(b, alts); };
                   b.setOnTouchListener((v, e) -> {
                       switch (e.getActionMasked()) {
                           case MotionEvent.ACTION_DOWN:
-                              v.setPressed(true); feedback(v); r.run(); refresh();
-                              if (rep) h.postDelayed(loop[0], 420);
+                              v.setPressed(true); feedback(v); shown[0] = false;
+                              if (bub) showBubble(v, label);
+                              if (alts == null) {
+                                  r.run(); refresh();
+                                  if (rep) h.postDelayed(loop[0], 420);
+                              } else h.postDelayed(lng[0], 330);
+                              break;
+                          case MotionEvent.ACTION_MOVE:
+                              if (shown[0]) selectAlt(e.getRawX());
                               break;
                           case MotionEvent.ACTION_UP:
+                              v.setPressed(false);
+                              h.removeCallbacks(loop[0]); h.removeCallbacks(lng[0]);
+                              if (alts != null) {
+                                  if (shown[0]) {
+                                      String s = (altSel >= 0 && altSel < altVals.length) ? altVals[altSel] : null;
+                                      hideOverlay();
+                                      if (s != null) commitAlt(s);
+                                  } else { hideOverlay(); r.run(); refresh(); }
+                              } else hideOverlay();
+                              break;
                           case MotionEvent.ACTION_CANCEL:
-                              v.setPressed(false); h.removeCallbacks(loop[0]);
+                              v.setPressed(false);
+                              h.removeCallbacks(loop[0]); h.removeCallbacks(lng[0]);
+                              hideOverlay();
                               break;
                       }
                       return true;
@@ -276,13 +454,18 @@ jobs:
                   return l;
               }
 
+              TextView swatch(final String hex) {
+                  return key("", 1f, Color.parseColor("#" + hex), false, null, false, () -> pick(hex));
+              }
+
+              // ---------- layout ----------
               void draw() {
                   land = getResources().getConfiguration().orientation == Configuration.ORIENTATION_LANDSCAPE;
                   kh = dp(land ? 28 : 42);
                   mg = dp(2);
-                  root.setPadding(dp(3), dp(3), dp(3), dp(land ? 3 : 8));
-                  root.removeAllViews();
-                  final int KEY = Color.parseColor("#3a3a42"), SP = Color.parseColor("#26262c");
+                  hideOverlay();
+                  kb.removeAllViews();
+                  kb.setPadding(dp(3), dp(3), dp(3), dp(land ? 3 : 8));
 
                   preview = new TextView(this);
                   preview.setTextSize(land ? 14 : 16);
@@ -290,41 +473,98 @@ jobs:
                   preview.setGravity(Gravity.CENTER_VERTICAL);
                   preview.setTextDirection(View.TEXT_DIRECTION_ANY_RTL);
                   preview.setPadding(dp(10), 0, dp(10), 0);
-                  preview.setBackground(rect(Color.parseColor("#101014")));
+                  preview.setBackground(rect(0xFF101014, 7));
                   LinearLayout.LayoutParams pl = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, kh + dp(4));
                   pl.setMargins(mg, mg, mg, mg);
                   preview.setLayoutParams(pl);
-                  root.addView(preview);
+                  kb.addView(preview);
 
                   LinearLayout cr = row();
-                  for (final String hex : COLORS) {
-                      cr.addView(key("", 1f, Color.parseColor("#" + hex), false, () -> {
-                          sp.edit().putString("c", hex).apply();
-                          insertTag(hex);
-                      }));
-                  }
-                  root.addView(cr);
+                  for (String hex : COLORS) cr.addView(swatch(hex));
+                  cr.addView(key(mode == 1 ? "▲" : "▼", 1f, SPC, false, null, false, () -> { mode = (mode == 1) ? 0 : 1; draw(); }));
+                  kb.addView(cr);
 
+                  if (mode == 1) buildPalette();
+                  else if (mode == 2) buildEmoji();
+                  else buildKeys();
+                  updatePreview();
+              }
+
+              void buildKeys() {
                   String[][] L = ar ? AR : EN;
                   for (int i = 0; i < L.length; i++) {
                       LinearLayout r = row();
-                      if (i == 3) r.addView(key(shift ? "⬆" : "⇧", 1.5f, SP, false, () -> { shift = !shift; draw(); }));
+                      if (i == 3) r.addView(key(shift ? "⬆" : "⇧", 1.5f, SPC, false, null, false, () -> { shift = !shift; draw(); }));
                       for (String c : L[i]) {
                           final String out = (!ar && shift) ? c.toUpperCase() : c;
-                          r.addView(key(out, 1f, KEY, false, () -> { type(out); if (shift) { shift = false; draw(); } }));
+                          String[] a = ALT.get(c);
+                          if (a != null && !ar && shift) a = upper(a);
+                          r.addView(key(out, 1f, KEYC, false, a, true, () -> { type(out); if (shift) { shift = false; draw(); } }));
                       }
-                      if (i == 3) r.addView(key("⌫", 1.5f, SP, true, () -> sendDownUpKeyEvents(KeyEvent.KEYCODE_DEL)));
-                      root.addView(r);
+                      if (i == 3) r.addView(key("⌫", 1.5f, SPC, true, null, false, this::del));
+                      kb.addView(r);
                   }
                   LinearLayout f = row();
-                  f.addView(key(ar ? "EN" : "ع", 1.4f, SP, false, () -> { ar = !ar; shift = false; draw(); }));
-                  f.addView(key(ar ? "،" : ",", 1f, SP, false, () -> type(ar ? "،" : ",")));
-                  f.addView(key("→", 1.2f, SP, false, this::skipClose));
-                  f.addView(key(ar ? "مسافة" : "space", 4f, KEY, false, () -> type(" ")));
-                  f.addView(key(".", 1f, SP, false, () -> type(".")));
-                  f.addView(key("↵", 1.4f, SP, false, () -> sendDownUpKeyEvents(KeyEvent.KEYCODE_ENTER)));
-                  root.addView(f);
-                  updatePreview();
+                  final String comma = ar ? "،" : ",";
+                  f.addView(key(ar ? "EN" : "ع", 1.3f, SPC, false, null, false, () -> { ar = !ar; shift = false; draw(); }));
+                  f.addView(key("🙂", 1f, SPC, false, null, false, () -> { mode = 2; draw(); }));
+                  f.addView(key(comma, 1f, SPC, false, ALT.get(comma), false, () -> type(comma)));
+                  f.addView(key("→", 1f, SPC, false, null, false, this::skipClose));
+                  f.addView(key(ar ? "مسافة" : "space", 3.4f, KEYC, false, null, false, () -> type(" ")));
+                  f.addView(key(".", 1f, SPC, false, ALT.get("."), false, () -> type(".")));
+                  f.addView(key("↵", 1.3f, SPC, false, null, false, () -> sendDownUpKeyEvents(KeyEvent.KEYCODE_ENTER)));
+                  kb.addView(f);
+              }
+
+              void buildPalette() {
+                  float[] ts = {0.5f, -0.3f, -0.55f};
+                  for (float t : ts) {
+                      LinearLayout r = row();
+                      for (String hex : COLORS) r.addView(swatch(shade(hex, t)));
+                      kb.addView(r);
+                  }
+                  LinearLayout r = row();
+                  for (String hex : EXTRA) r.addView(swatch(hex));
+                  kb.addView(r);
+                  LinearLayout b = row();
+                  b.addView(key(ar ? "ابج" : "ABC", 2f, SPC, false, null, false, () -> { mode = 0; draw(); }));
+                  kb.addView(b);
+              }
+
+              void buildEmoji() {
+                  LinearLayout t = row();
+                  t.addView(key(ar ? "ابج" : "ABC", 1.6f, SPC, false, null, false, () -> { mode = 0; draw(); }));
+                  for (int i = 0; i < CAT_ICON.length; i++) {
+                      final int ci = i;
+                      t.addView(key(CAT_ICON[i], 1f, cat == i ? ACT : SPC, false, null, false, () -> { cat = ci; draw(); }));
+                  }
+                  t.addView(key("⌫", 1.4f, SPC, true, null, false, this::del));
+                  kb.addView(t);
+
+                  ScrollView sv = new ScrollView(this);
+                  sv.setVerticalScrollBarEnabled(false);
+                  sv.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 4 * (kh + 2 * mg)));
+                  LinearLayout col = new LinearLayout(this);
+                  col.setOrientation(LinearLayout.VERTICAL);
+                  String[] em = CAT[cat].split(" ");
+                  for (int i = 0; i < em.length; i += 8) {
+                      LinearLayout r = row();
+                      for (int j = i; j < i + 8; j++) {
+                          TextView c = new TextView(this);
+                          c.setGravity(Gravity.CENTER);
+                          c.setTextSize(land ? 18 : 24);
+                          c.setLayoutParams(new LinearLayout.LayoutParams(0, kh + dp(8), 1f));
+                          if (j < em.length) {
+                              final String e = em[j];
+                              c.setText(e);
+                              c.setOnClickListener(v -> { feedback(v); type(e); refresh(); });
+                          }
+                          r.addView(c);
+                      }
+                      col.addView(r);
+                  }
+                  sv.addView(col);
+                  kb.addView(sv);
               }
           }
           EOF_FILE
