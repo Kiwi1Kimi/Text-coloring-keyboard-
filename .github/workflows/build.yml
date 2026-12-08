@@ -1,0 +1,205 @@
+name: Build APK
+on: [push, workflow_dispatch]
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: 8.7 }
+      - name: Create project files
+        run: |
+          true
+          cat > settings.gradle <<'EOF_FILE'
+          pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
+          dependencyResolutionManagement { repositories { google(); mavenCentral() } }
+          rootProject.name = "COCKeyboard"
+          include ':app'
+          EOF_FILE
+          true
+          cat > build.gradle <<'EOF_FILE'
+          plugins { id 'com.android.application' version '8.5.2' apply false }
+          EOF_FILE
+          true
+          cat > gradle.properties <<'EOF_FILE'
+          android.useAndroidX=true
+          org.gradle.jvmargs=-Xmx2g
+          EOF_FILE
+          mkdir -p app
+          cat > app/build.gradle <<'EOF_FILE'
+          plugins { id 'com.android.application' }
+          android {
+              namespace 'com.kiwi.cockeyboard'
+              compileSdk 34
+              defaultConfig {
+                  applicationId 'com.kiwi.cockeyboard'
+                  minSdk 24
+                  targetSdk 34
+                  versionCode 1
+                  versionName '1.0'
+              }
+              buildTypes { release { minifyEnabled false; signingConfig signingConfigs.debug } }
+              compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+          }
+          EOF_FILE
+          mkdir -p app/src/main
+          cat > app/src/main/AndroidManifest.xml <<'EOF_FILE'
+          <?xml version="1.0" encoding="utf-8"?>
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+              <application android:label="@string/app_name" android:allowBackup="false">
+                  <service android:name=".KbService"
+                      android:label="@string/app_name"
+                      android:permission="android.permission.BIND_INPUT_METHOD"
+                      android:exported="true">
+                      <intent-filter><action android:name="android.view.InputMethod"/></intent-filter>
+                      <meta-data android:name="android.view.im" android:resource="@xml/method"/>
+                  </service>
+              </application>
+          </manifest>
+          EOF_FILE
+          mkdir -p app/src/main/res/xml
+          cat > app/src/main/res/xml/method.xml <<'EOF_FILE'
+          <?xml version="1.0" encoding="utf-8"?>
+          <input-method xmlns:android="http://schemas.android.com/apk/res/android" />
+          EOF_FILE
+          mkdir -p app/src/main/res/values
+          cat > app/src/main/res/values/strings.xml <<'EOF_FILE'
+          <resources><string name="app_name">كيبورد كلاش</string></resources>
+          EOF_FILE
+          mkdir -p app/src/main/java/com/kiwi/cockeyboard
+          cat > app/src/main/java/com/kiwi/cockeyboard/KbService.java <<'EOF_FILE'
+          package com.kiwi.cockeyboard;
+
+          import android.graphics.Color;
+          import android.graphics.Typeface;
+          import android.graphics.drawable.GradientDrawable;
+          import android.inputmethodservice.InputMethodService;
+          import android.text.InputType;
+          import android.view.Gravity;
+          import android.view.KeyEvent;
+          import android.view.MotionEvent;
+          import android.view.View;
+          import android.view.inputmethod.EditorInfo;
+          import android.view.inputmethod.InputConnection;
+          import android.widget.Button;
+          import android.widget.LinearLayout;
+
+          public class KbService extends InputMethodService {
+              static final String OPEN = "<cff0000>", CLOSE = "</c>";
+              static final String[][] AR = {{"1","2","3","4","5","6","7","8","9","0"},
+                  {"ض","ص","ث","ق","ف","غ","ع","ه","خ","ح","ج"},
+                  {"ش","س","ي","ب","ل","ا","ت","ن","م","ك","ط"},
+                  {"ئ","ء","ؤ","ر","ى","ة","و","ز","ظ","د","ذ"}};
+              static final String[][] EN = {{"1","2","3","4","5","6","7","8","9","0"},
+                  {"q","w","e","r","t","y","u","i","o","p"},
+                  {"a","s","d","f","g","h","j","k","l"},
+                  {"z","x","c","v","b","n","m"}};
+              boolean ar = true, shift = false;
+              LinearLayout root;
+
+              @Override public View onCreateInputView() {
+                  root = new LinearLayout(this);
+                  root.setOrientation(LinearLayout.VERTICAL);
+                  root.setBackgroundColor(Color.parseColor("#1b1b1f"));
+                  int p = dp(4); root.setPadding(p, p, p, p + dp(4));
+                  draw();
+                  return root;
+              }
+
+              // Each time a normal text field opens empty, insert the tag and put the cursor between > and <
+              @Override public void onStartInputView(EditorInfo info, boolean restarting) {
+                  super.onStartInputView(info, restarting);
+                  if (restarting || info == null) return;
+                  int cls = info.inputType & InputType.TYPE_MASK_CLASS;
+                  int var = info.inputType & InputType.TYPE_MASK_VARIATION;
+                  if (cls != InputType.TYPE_CLASS_TEXT) return;
+                  if (var == InputType.TYPE_TEXT_VARIATION_PASSWORD
+                      || var == InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD
+                      || var == InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD
+                      || var == InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS) return;
+                  InputConnection ic = getCurrentInputConnection();
+                  if (ic == null) return;
+                  CharSequence b = ic.getTextBeforeCursor(1, 0), a = ic.getTextAfterCursor(1, 0);
+                  if ((b == null || b.length() == 0) && (a == null || a.length() == 0)) insertTag();
+              }
+
+              void insertTag() {
+                  InputConnection ic = getCurrentInputConnection();
+                  if (ic == null) return;
+                  ic.beginBatchEdit();
+                  ic.commitText(OPEN, 1);
+                  ic.commitText(CLOSE, 0); // cursor stays right after the opening tag
+                  ic.endBatchEdit();
+              }
+
+              void type(String s) {
+                  InputConnection ic = getCurrentInputConnection();
+                  if (ic != null) ic.commitText(s, 1);
+              }
+
+              int dp(int v) { return (int) (v * getResources().getDisplayMetrics().density); }
+
+              Button key(String label, float weight, int bg, final Runnable r) {
+                  Button b = new Button(this);
+                  b.setText(label); b.setAllCaps(false); b.setTextSize(19);
+                  b.setTextColor(Color.WHITE); b.setTypeface(Typeface.DEFAULT);
+                  b.setPadding(0, 0, 0, 0); b.setMinWidth(0); b.setMinimumWidth(0);
+                  GradientDrawable g = new GradientDrawable();
+                  g.setColor(bg); g.setCornerRadius(dp(8));
+                  b.setBackground(g);
+                  LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, dp(48), weight);
+                  lp.setMargins(dp(2), dp(3), dp(2), dp(3));
+                  b.setLayoutParams(lp);
+                  b.setOnClickListener(v -> r.run());
+                  return b;
+              }
+
+              LinearLayout row() {
+                  LinearLayout l = new LinearLayout(this);
+                  l.setOrientation(LinearLayout.HORIZONTAL);
+                  l.setGravity(Gravity.CENTER);
+                  l.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
+                  return l;
+              }
+
+              void draw() {
+                  root.removeAllViews();
+                  final int KEY = Color.parseColor("#3a3a42"), SP = Color.parseColor("#26262c"), ACC = Color.parseColor("#d62828");
+                  LinearLayout top = row();
+                  top.addView(key(OPEN + CLOSE, 1f, ACC, this::insertTag));
+                  root.addView(top);
+                  String[][] L = ar ? AR : EN;
+                  for (int i = 0; i < L.length; i++) {
+                      LinearLayout r = row();
+                      if (i == 3) r.addView(key(shift ? "⬆" : "⇧", 1.5f, SP, () -> { shift = !shift; draw(); }));
+                      for (String c : L[i]) {
+                          final String out = (!ar && shift) ? c.toUpperCase() : c;
+                          r.addView(key(out, 1f, KEY, () -> { type(out); if (shift) { shift = false; draw(); } }));
+                      }
+                      if (i == 3) {
+                          Button d = key("⌫", 1.5f, SP, () -> sendDownUpKeyEvents(KeyEvent.KEYCODE_DEL));
+                          d.setOnLongClickListener(v -> {
+                              InputConnection ic = getCurrentInputConnection();
+                              if (ic != null) ic.deleteSurroundingText(8, 0);
+                              return true;
+                          });
+                          r.addView(d);
+                      }
+                      root.addView(r);
+                  }
+                  LinearLayout f = row();
+                  f.addView(key(ar ? "EN" : "ع", 1.5f, SP, () -> { ar = !ar; shift = false; draw(); }));
+                  f.addView(key(ar ? "،" : ",", 1f, SP, () -> type(ar ? "،" : ",")));
+                  f.addView(key(ar ? "مسافة" : "space", 5f, KEY, () -> type(" ")));
+                  f.addView(key(".", 1f, SP, () -> type(".")));
+                  f.addView(key("↵", 1.5f, SP, () -> sendDownUpKeyEvents(KeyEvent.KEYCODE_ENTER)));
+                  root.addView(f);
+              }
+          }
+          EOF_FILE
+      - run: gradle assembleRelease
+      - uses: actions/upload-artifact@v4
+        with:
+          name: COCKeyboard-apk
+          path: app/build/outputs/apk/release/*.apk
