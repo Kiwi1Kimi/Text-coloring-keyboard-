@@ -226,11 +226,8 @@ public class KbService extends InputMethodService {
             || var == InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD
             || var == InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD
             || var == InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS) return;
-        InputConnection ic = getCurrentInputConnection();
-        if (ic == null) return;
-        CharSequence b = ic.getTextBeforeCursor(1, 0), a = ic.getTextAfterCursor(1, 0);
-        if ((b == null || b.length() == 0) && (a == null || a.length() == 0))
-            insertTag(sp.getString("c", "ff0000"));
+        // Do not insert color tags automatically when an input field opens.
+        // Color tags are inserted only when the user taps a color swatch.
     }
 
     // ---------- glass (translucent) ----------
@@ -257,6 +254,7 @@ public class KbService extends InputMethodService {
         InputConnection ic = getCurrentInputConnection();
         if (ic == null) return;
         ic.beginBatchEdit();
+        // Insert the opening tag, then the closing tag while keeping the caret between them.
         ic.commitText("<c" + hex + ">", 1);
         ic.commitText("</c>", 0);
         ic.endBatchEdit();
@@ -371,7 +369,9 @@ public class KbService extends InputMethodService {
             if (cm == null) return;
             ClipData d = cm.getPrimaryClip();
             if (d == null || d.getItemCount() == 0) return;
-            if (d.getDescription() != null && d.getDescription().getExtras() != null
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N
+                && d.getDescription() != null
+                && d.getDescription().getExtras() != null
                 && d.getDescription().getExtras().getBoolean("android.content.extra.IS_SENSITIVE", false)) return;
             CharSequence c = d.getItemAt(0).coerceToText(this);
             if (c != null) addClip(c.toString(), false);
@@ -556,7 +556,7 @@ public class KbService extends InputMethodService {
 
     String[] upper(String[] a) {
         String[] o = new String[a.length];
-        for (int i = 0; i < a.length; i++) o[i] = a[i].toUpperCase();
+        for (int i = 0; i < a.length; i++) o[i] = a[i].toUpperCase(Locale.ROOT);
         return o;
     }
 
@@ -759,7 +759,7 @@ public class KbService extends InputMethodService {
             LinearLayout r = row();
             if (i == 3) r.addView(key(shift ? "⬆" : "⇧", 1.5f, spc(), false, null, false, () -> { shift = !shift; draw(); }));
             for (String c : L[i]) {
-                final String out = (!ar && shift) ? c.toUpperCase() : c;
+                final String out = (!ar && shift) ? c.toUpperCase(Locale.ROOT) : c;
                 String[] a = ALT.get(c);
                 if (a != null && !ar && shift) a = upper(a);
                 r.addView(key(out, 1f, keyc(), false, a, true, () -> type(out)));
@@ -777,7 +777,18 @@ public class KbService extends InputMethodService {
         f.addView(key(".", 1f, spc(), false, ALT.get("."), false, () -> type(".")));
         f.addView(key("↵", 1.3f, spc(), false, null, false, () -> {
             if (searching) { searching = false; query = ""; mode = 2; draw(); }
-            else sendDownUpKeyEvents(KeyEvent.KEYCODE_ENTER);
+            else {
+                EditorInfo ei = getCurrentInputEditorInfo();
+                int action = ei == null ? EditorInfo.IME_ACTION_NONE
+                    : (ei.imeOptions & EditorInfo.IME_MASK_ACTION);
+                InputConnection ic = getCurrentInputConnection();
+                if (ic != null && action != EditorInfo.IME_ACTION_NONE
+                    && action != EditorInfo.IME_ACTION_UNSPECIFIED) {
+                    ic.performEditorAction(action);
+                } else {
+                    sendDownUpKeyEvents(KeyEvent.KEYCODE_ENTER);
+                }
+            }
         }));
         kb.addView(f);
     }
@@ -927,25 +938,28 @@ public class KbService extends InputMethodService {
 }
 EOF
 python3 - <<'EOF'
-import os,base64,yaml
+import os
 s=open('/home/claude/coc/app/src/main/java/com/kiwi/cockeyboard/KbService.java',encoding='utf-8').read()
 print(s.count('{')-s.count('}'), s.count('(')-s.count(')'), s.count('[')-s.count(']'))
 os.chdir('/home/claude/coc')
 files=["settings.gradle","build.gradle","gradle.properties","app/build.gradle","app/src/main/AndroidManifest.xml","app/src/main/res/xml/method.xml","app/src/main/res/values/strings.xml","app/src/main/java/com/kiwi/cockeyboard/KbService.java"]
-b64=base64.b64encode(open("/home/claude/ks.jks","rb").read()).decode()
-out=["name: Build APK","on: [push, workflow_dispatch]","jobs:","  build:","    runs-on: ubuntu-latest","    steps:",
-"      - uses: actions/setup-java@v4","        with: { distribution: temurin, java-version: 17 }",
-"      - uses: gradle/actions/setup-gradle@v4","        with: { gradle-version: 8.7 }",
+for f in files:
+    if not os.path.isfile(f):
+        raise FileNotFoundError(f"Missing project file: {f}")
+out=["name: Build APK","on:","  push:","  workflow_dispatch:","jobs:","  build:","    runs-on: ubuntu-latest","    steps:",
+"      - uses: actions/setup-java@v4","        with:","          distribution: temurin","          java-version: '17'",
+"      - uses: gradle/actions/setup-gradle@v4","        with:","          gradle-version: '8.7'",
 "      - name: Create project files","        run: |"]
 ind=" "*10
-out.append(ind+"echo '"+b64+"' | base64 -d > ks.jks")
+out.append(ind+"test -n \"${{ secrets.KEYSTORE_BASE64 }}\" || { echo 'Missing KEYSTORE_BASE64 secret' >&2; exit 1; }")
+out.append(ind+"printf '%s' \"${{ secrets.KEYSTORE_BASE64 }}\" | base64 --decode > ks.jks")
 for f in files:
     out.append(ind+("mkdir -p "+os.path.dirname(f) if os.path.dirname(f) else "true"))
     out.append(ind+"cat > "+f+" <<'EOF_FILE'")
     for l in open(f,encoding='utf-8').read().rstrip("\n").split("\n"):
         out.append(ind+l if l else "")
     out.append(ind+"EOF_FILE")
-out+=["      - run: gradle assembleRelease","      - uses: actions/upload-artifact@v4","        with:","          name: COCKeyboard-apk","          path: app/build/outputs/apk/release/*.apk"]
+out+=["      - name: Build release APK","        env:","          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}","          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}","          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}","        run: gradle assembleRelease","      - uses: actions/upload-artifact@v4","        with:","          name: COCKeyboard-apk","          path: app/build/outputs/apk/release/*.apk"]
 open("/mnt/user-data/outputs/build.yml","w",encoding="utf-8").write("\n".join(out)+"\n")
-d=yaml.safe_load(open("/mnt/user-data/outputs/build.yml"));print("yaml ok",len(d['jobs']['build']['steps'][2]['run']))
+print("workflow written: /mnt/user-data/outputs/build.yml")
 EOF
